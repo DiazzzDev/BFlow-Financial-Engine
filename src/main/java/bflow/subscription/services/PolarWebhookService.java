@@ -28,6 +28,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PolarWebhookService {
     private static final long MAX_SIGNATURE_AGE_SECONDS = 300;
+    private static final String STATUS_FIELD = "status";
+    private static final String STATUS_TRIALING = "trialing";
     private final ObjectMapper objectMapper;
     private final RepositoryProcessedPaymentEvent eventRepository;
     private final RepositorySubscription subscriptionRepository;
@@ -74,8 +76,8 @@ public class PolarWebhookService {
         }
         if (!"FREE".equalsIgnoreCase(subscription.getPlan().getCode())
                 && ("subscription.active".equals(type)
-                || "active".equals(data.path("status").asText())
-                || "trialing".equals(data.path("status").asText()))) {
+                || "active".equals(data.path(STATUS_FIELD).asText())
+                || STATUS_TRIALING.equals(data.path(STATUS_FIELD).asText()))) {
             deactivateFreeSubscription(user, subscription, eventAt);
         }
         apply(subscription, data, type, eventAt);
@@ -148,14 +150,17 @@ public class PolarWebhookService {
         if ("order.paid".equals(type)) {
             return;
         }
-        if ("order.refunded".equals(type) || "refund.created".equals(type)
-                || "subscription.revoked".equals(type)) {
-            subscription.setStatus(SubscriptionStatus.CANCELED);
-            subscription.setEndsAt(eventAt);
-            subscription.setAutoRenew(false);
-            subscription.setProviderEventAt(eventAt);
+        if (isRevocation(type)) {
+            revoke(subscription, eventAt);
             return;
         }
+        applyProviderMetadata(subscription, data, eventAt);
+        applyStatus(subscription, data, type, eventAt);
+    }
+
+    private void applyProviderMetadata(final Subscription subscription,
+                                      final JsonNode data,
+                                      final Instant eventAt) {
         subscription.setProvider("polar");
         subscription.setProviderSubscriptionId(text(data, "id",
                 subscription.getProviderSubscriptionId()));
@@ -169,30 +174,25 @@ public class PolarWebhookService {
                 subscription.getCurrentPeriodEnd());
         subscription.setTrialEndsAt(trialEndsAt);
         subscription.setCurrentPeriodEnd(currentPeriodEnd);
-        subscription.setNextBillingAt("trialing".equals(
-                data.path("status").asText()) && trialEndsAt != null
+        subscription.setNextBillingAt(STATUS_TRIALING.equals(
+                data.path(STATUS_FIELD).asText()) && trialEndsAt != null
                 ? trialEndsAt : currentPeriodEnd);
         subscription.setCancelAtPeriodEnd(data.path("cancel_at_period_end")
                 .asBoolean(subscription.isCancelAtPeriodEnd()));
         subscription.setProviderEventAt(eventAt);
+    }
 
-        String status = data.path("status").asText();
-        if ("subscription.past_due".equals(type) || "past_due".equals(status)
-                || "unpaid".equals(status)) {
+    private void applyStatus(final Subscription subscription,
+                             final JsonNode data,
+                             final String type,
+                             final Instant eventAt) {
+        String status = data.path(STATUS_FIELD).asText();
+        if (isPastDue(type, status)) {
             subscription.setStatus(SubscriptionStatus.PAST_DUE);
             return;
         }
-        if ("subscription.canceled".equals(type) || "canceled".equals(status)) {
-            subscription.setCanceledAt(eventAt);
-            subscription.setAutoRenew(false);
-            Instant endsAt = instant(data.path("ends_at"),
-                    subscription.getCurrentPeriodEnd());
-            subscription.setEndsAt(endsAt);
-            if (endsAt != null && endsAt.isAfter(Instant.now())) {
-                subscription.setStatus(SubscriptionStatus.ACTIVE);
-            } else {
-                subscription.setStatus(SubscriptionStatus.CANCELED);
-            }
+        if (isCanceled(type, status)) {
+            applyCancellation(subscription, data, eventAt);
             return;
         }
         if ("incomplete_expired".equals(status)) {
@@ -213,10 +213,43 @@ public class PolarWebhookService {
             return;
         }
         if ("subscription.active".equals(type) || "active".equals(status)
-                || "trialing".equals(status)) {
+                || STATUS_TRIALING.equals(status)) {
             subscription.setStatus(SubscriptionStatus.ACTIVE);
             subscription.setAutoRenew(!subscription.isCancelAtPeriodEnd());
         }
+    }
+
+    private static boolean isRevocation(final String type) {
+        return "order.refunded".equals(type) || "refund.created".equals(type)
+                || "subscription.revoked".equals(type);
+    }
+
+    private static boolean isPastDue(final String type, final String status) {
+        return "subscription.past_due".equals(type) || "past_due".equals(status)
+                || "unpaid".equals(status);
+    }
+
+    private static boolean isCanceled(final String type, final String status) {
+        return "subscription.canceled".equals(type) || "canceled".equals(status);
+    }
+
+    private void applyCancellation(final Subscription subscription,
+                                   final JsonNode data,
+                                   final Instant eventAt) {
+        subscription.setCanceledAt(eventAt);
+        subscription.setAutoRenew(false);
+        Instant endsAt = instant(data.path("ends_at"),
+                subscription.getCurrentPeriodEnd());
+        subscription.setEndsAt(endsAt);
+        subscription.setStatus(endsAt != null && endsAt.isAfter(Instant.now())
+                ? SubscriptionStatus.ACTIVE : SubscriptionStatus.CANCELED);
+    }
+
+    private void revoke(final Subscription subscription, final Instant eventAt) {
+        subscription.setStatus(SubscriptionStatus.CANCELED);
+        subscription.setEndsAt(eventAt);
+        subscription.setAutoRenew(false);
+        subscription.setProviderEventAt(eventAt);
     }
 
     private void verify(final String body, final String eventId,

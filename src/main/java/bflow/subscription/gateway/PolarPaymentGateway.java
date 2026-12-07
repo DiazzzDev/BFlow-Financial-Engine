@@ -18,6 +18,13 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class PolarPaymentGateway implements PaymentGateway {
+    private static final String PRODUCTION_ENVIRONMENT = "production";
+    private static final String POLAR_API_URL = "https://api.polar.sh";
+    private static final String POLAR_SANDBOX_API_URL =
+            "https://sandbox-api.polar.sh";
+    private static final String AUTHORIZATION_HEADER = "Authorization";
+    private static final String BEARER_PREFIX = "Bearer ";
+
     private final RestClient.Builder restClientBuilder;
 
     @Value("${polar.environment:sandbox}")
@@ -42,8 +49,6 @@ public class PolarPaymentGateway implements PaymentGateway {
         if (accessToken.isBlank() || productId.isBlank()) {
             throw new IllegalStateException("Polar is not configured");
         }
-        String baseUrl = "production".equalsIgnoreCase(environment)
-                ? "https://api.polar.sh" : "https://sandbox-api.polar.sh";
         Map<String, Object> body = Map.of(
                 "products", List.of(productId),
                 "customer_email", user.getEmail(),
@@ -56,9 +61,9 @@ public class PolarPaymentGateway implements PaymentGateway {
                 "trial_interval", "day",
                 "trial_interval_count", 7
         );
-        JsonNode response = restClientBuilder.baseUrl(baseUrl).build().post()
+        JsonNode response = restClientBuilder.baseUrl(apiBaseUrl()).build().post()
                 .uri("/v1/checkouts")
-                .header("Authorization", "Bearer " + accessToken)
+                .header(AUTHORIZATION_HEADER, BEARER_PREFIX + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body).retrieve().body(JsonNode.class);
         if (response == null || response.path("id").isMissingNode()
@@ -74,11 +79,9 @@ public class PolarPaymentGateway implements PaymentGateway {
         if (subscription.getProviderSubscriptionId() == null) {
             throw new IllegalStateException("Polar subscription is not linked");
         }
-        String baseUrl = "production".equalsIgnoreCase(environment)
-                ? "https://api.polar.sh" : "https://sandbox-api.polar.sh";
-        restClientBuilder.baseUrl(baseUrl).build().patch()
+        restClientBuilder.baseUrl(apiBaseUrl()).build().patch()
                 .uri("/v1/subscriptions/{id}", subscription.getProviderSubscriptionId())
-                .header("Authorization", "Bearer " + accessToken)
+                .header(AUTHORIZATION_HEADER, BEARER_PREFIX + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("cancel_at_period_end", true))
                 .retrieve().toBodilessEntity();
@@ -89,11 +92,9 @@ public class PolarPaymentGateway implements PaymentGateway {
         if (subscription.getProviderCustomerId() == null) {
             throw new IllegalStateException("Polar customer is not linked");
         }
-        String baseUrl = "production".equalsIgnoreCase(environment)
-                ? "https://api.polar.sh" : "https://sandbox-api.polar.sh";
-        JsonNode response = restClientBuilder.baseUrl(baseUrl).build().post()
+        JsonNode response = restClientBuilder.baseUrl(apiBaseUrl()).build().post()
                 .uri("/v1/customer-portal/sessions")
-                .header("Authorization", "Bearer " + accessToken)
+                .header(AUTHORIZATION_HEADER, BEARER_PREFIX + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("customer_id", subscription.getProviderCustomerId()))
                 .retrieve().body(JsonNode.class);
@@ -106,5 +107,10 @@ public class PolarPaymentGateway implements PaymentGateway {
     private String productIdFor(final Plan plan) {
         return plan.getBillingPeriod() == BillingPeriod.YEARLY
                 ? yearlyProductId : monthlyProductId;
+    }
+
+    private String apiBaseUrl() {
+        return PRODUCTION_ENVIRONMENT.equalsIgnoreCase(environment)
+                ? POLAR_API_URL : POLAR_SANDBOX_API_URL;
     }
 }
