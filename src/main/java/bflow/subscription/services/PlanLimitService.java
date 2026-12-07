@@ -164,6 +164,11 @@ public class PlanLimitService {
                 subscription.getPlan().getName(),
                 subscription.getStatus(),
                 features,
-                limits);
+                limits,
+                subscription.getBillingAmount(),
+                subscription.getPlan().getBillingPeriod(),
+                subscription.getTrialEndsAt(),
+                subscription.getCurrentPeriodEnd(),
+                subscription.isCancelAtPeriodEnd());
     }
 }

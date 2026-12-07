@@ -133,6 +133,17 @@ public final class SubscriptionController {
         );
     }
 
+    /** Creates a provider-hosted billing portal for a Polar customer. */
+    @PostMapping("/portal")
+    public ApiResponse<String> customerPortal(
+            final Authentication authentication,
+            final HttpServletRequest request
+    ) {
+        UUID userId = currentUserService.getCurrentUserId(authentication);
+        return ApiResponse.success(messageService.get("subscription.current.retrieved"),
+                subscriptionService.customerPortal(userId), request.getRequestURI());
+    }
+
     /**
      * Cancel an existing subscription for the current user.
      *

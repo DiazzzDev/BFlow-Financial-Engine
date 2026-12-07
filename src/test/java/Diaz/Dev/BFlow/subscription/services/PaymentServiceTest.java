@@ -4,6 +4,7 @@ import bflow.auth.entities.User;
 import bflow.auth.repository.RepositoryUser;
 import bflow.common.i18n.MessageService;
 import bflow.subscription.WompiApiClient;
+import bflow.subscription.gateway.PolarPaymentGateway;
 import bflow.subscription.dto.CheckoutRequest;
 import bflow.subscription.entities.Plan;
 import bflow.subscription.entities.Feature;
@@ -45,6 +46,7 @@ class PaymentServiceTest {
     @Mock private RepositorySubscription repositorySubscription;
     @Mock private RepositoryUser repositoryUser;
     @Mock private WompiApiClient wompiApiClient;
+    @Mock private PolarPaymentGateway polarPaymentGateway;
     @Mock private MessageService messageService;
 
     private PaymentService service;
@@ -54,7 +56,7 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         service = new PaymentService(repositoryPlan, repositorySubscription,
-                repositoryUser, wompiApiClient, messageService,
+                repositoryUser, wompiApiClient, polarPaymentGateway, messageService,
                 new PlanCheckoutPresentation(repositoryPlanFeature));
         userId = UUID.randomUUID();
         proMonthly = proMonthlyPlan();

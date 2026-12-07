@@ -123,6 +123,18 @@
           "value": "https://api.bflow-studio.com"
         },
         {
+          "name": "APP_BASE_URL",
+          "value": "https://www.bflow-studio.com"
+        },
+        {
+          "name": "PAYMENT_PROVIDER",
+          "value": "${PAYMENT_PROVIDER}"
+        },
+        {
+          "name": "POLAR_ENV",
+          "value": "${POLAR_ENV}"
+        },
+        {
           "name": "FIREBASE_ENABLED",
           "value": "${FIREBASE_ENABLED}"
         },
@@ -180,6 +192,26 @@
         {
           "name": "WOMPI_CLIENT_SECRET",
           "valueFrom": "${WOMPI_SECRET_ARN}:WOMPI_CLIENT_SECRET::"
+        },
+        {
+          "name": "POLAR_ACCESS_TOKEN",
+          "valueFrom": "${POLAR_SECRET_ARN}:POLAR_ACCESS_TOKEN::"
+        },
+        {
+          "name": "POLAR_ORGANIZATION_ID",
+          "valueFrom": "${POLAR_SECRET_ARN}:POLAR_ORGANIZATION_ID::"
+        },
+        {
+          "name": "POLAR_WEBHOOK_SECRET",
+          "valueFrom": "${POLAR_SECRET_ARN}:POLAR_WEBHOOK_SECRET::"
+        },
+        {
+          "name": "POLAR_PRODUCT_ID_PRO_MONTHLY",
+          "valueFrom": "${POLAR_SECRET_ARN}:POLAR_PRODUCT_ID_PRO_MONTHLY::"
+        },
+        {
+          "name": "POLAR_PRODUCT_ID_PRO_YEARLY",
+          "valueFrom": "${POLAR_SECRET_ARN}:POLAR_PRODUCT_ID_PRO_YEARLY::"
         },
         {
           "name": "FIREBASE_PROJECT_ID",

@@ -42,6 +42,7 @@ jobs:
           AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
           RDS_SECRET_ARN: ${{ secrets.RDS_SECRET_ARN }}
           WOMPI_SECRET_ARN: ${{ secrets.WOMPI_SECRET_ARN }}
+          POLAR_SECRET_ARN: ${{ secrets.POLAR_SECRET_ARN }}
           FIREBASE_SECRET_ARN: ${{ secrets.FIREBASE_SECRET_ARN }}
           GMAIL_SECRET_ARN: ${{ secrets.GMAIL_SECRET_ARN }}
 
@@ -61,6 +62,8 @@ jobs:
           S3_BUCKET: ${{ vars.S3_BUCKET }}
           COGNITO_ISSUER_URI: ${{ vars.COGNITO_ISSUER_URI }}
           COGNITO_USER_POOL_ID: ${{ vars.COGNITO_USER_POOL_ID }}
+          PAYMENT_PROVIDER: ${{ vars.PAYMENT_PROVIDER || 'wompi' }}
+          POLAR_ENV: ${{ vars.POLAR_ENV || 'sandbox' }}
 
           RECEIPT_OCR_REQUESTS_QUEUE_URL: ${{ vars.RECEIPT_OCR_REQUESTS_QUEUE_URL }}
           RECEIPT_OCR_RESULTS_QUEUE_URL: ${{ vars.RECEIPT_OCR_RESULTS_QUEUE_URL }}
@@ -76,6 +79,7 @@ jobs:
             AWS_ROLE_ARN
             RDS_SECRET_ARN
             WOMPI_SECRET_ARN
+            POLAR_SECRET_ARN
             FIREBASE_SECRET_ARN
             GMAIL_SECRET_ARN
             AWS_REGION
@@ -93,6 +97,8 @@ jobs:
             S3_BUCKET
             COGNITO_ISSUER_URI
             COGNITO_USER_POOL_ID
+            PAYMENT_PROVIDER
+            POLAR_ENV
             RECEIPT_OCR_REQUESTS_QUEUE_URL
             RECEIPT_OCR_RESULTS_QUEUE_URL
             RECEIPT_OCR_RESULTS_TOPIC_ARN
@@ -162,6 +168,10 @@ jobs:
 
           aws secretsmanager describe-secret \
             --secret-id "${{ secrets.WOMPI_SECRET_ARN }}" \
+            >/dev/null
+
+          aws secretsmanager describe-secret \
+            --secret-id "${{ secrets.POLAR_SECRET_ARN }}" \
             >/dev/null
 
           aws secretsmanager describe-secret \
@@ -295,10 +305,13 @@ jobs:
           CLOUDWATCH_LOG_GROUP: ${{ vars.CLOUDWATCH_LOG_GROUP }}
           RDS_SECRET_ARN: ${{ secrets.RDS_SECRET_ARN }}
           WOMPI_SECRET_ARN: ${{ secrets.WOMPI_SECRET_ARN }}
+          POLAR_SECRET_ARN: ${{ secrets.POLAR_SECRET_ARN }}
           FIREBASE_SECRET_ARN: ${{ secrets.FIREBASE_SECRET_ARN }}
           GMAIL_SECRET_ARN: ${{ secrets.GMAIL_SECRET_ARN }}
           COGNITO_ISSUER_URI: ${{ vars.COGNITO_ISSUER_URI }}
           COGNITO_USER_POOL_ID: ${{ vars.COGNITO_USER_POOL_ID }}
+          PAYMENT_PROVIDER: ${{ vars.PAYMENT_PROVIDER || 'wompi' }}
+          POLAR_ENV: ${{ vars.POLAR_ENV || 'sandbox' }}
           S3_BUCKET: ${{ vars.S3_BUCKET }}
           RECEIPT_OCR_REQUESTS_QUEUE_URL: ${{ vars.RECEIPT_OCR_REQUESTS_QUEUE_URL }}
           RECEIPT_OCR_RESULTS_QUEUE_URL: ${{ vars.RECEIPT_OCR_RESULTS_QUEUE_URL }}

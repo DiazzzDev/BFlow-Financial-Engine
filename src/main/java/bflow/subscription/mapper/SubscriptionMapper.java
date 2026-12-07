@@ -12,5 +12,6 @@ public interface SubscriptionMapper {
 
     /** Maps the associated plan name into the response. */
     @Mapping(target = "planName", source = "plan.name")
+    @Mapping(target = "billingPeriod", source = "plan.billingPeriod")
     SubscriptionResponse toResponse(Subscription subscription);
 }

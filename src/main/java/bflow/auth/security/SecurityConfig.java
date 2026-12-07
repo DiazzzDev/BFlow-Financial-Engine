@@ -105,6 +105,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/legal/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/plans/**").permitAll()
                         .requestMatchers("/api/v1/webhooks/wompi").permitAll()
+                        .requestMatchers("/api/v1/webhooks/polar").permitAll()
+                        .requestMatchers("/webhooks/polar").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/integrations/gmail/callback").permitAll()
                         .requestMatchers(

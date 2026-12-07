@@ -11,6 +11,8 @@ import bflow.subscription.enums.BillingPeriod;
 import bflow.subscription.enums.SubscriptionStatus;
 import bflow.subscription.repository.RepositoryPlan;
 import bflow.subscription.repository.RepositorySubscription;
+import bflow.subscription.gateway.GatewayCheckout;
+import bflow.subscription.gateway.PolarPaymentGateway;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +46,12 @@ public class PaymentService {
 
     /** Client used to talk to the Wompi payment API. */
     private final WompiApiClient wompiApiClient;
+
+    /** Polar adapter; used only while the explicit feature flag is enabled. */
+    private final PolarPaymentGateway polarPaymentGateway;
+
+    @org.springframework.beans.factory.annotation.Value("${payment.provider:wompi}")
+    private String paymentProvider;
 
     /** Service for resolving localized messages. */
     private final MessageService messageService;
@@ -84,6 +92,7 @@ public class PaymentService {
                 plan.getId(),
                 List.of(
                         SubscriptionStatus.PENDING_ACTIVATION,
+                        SubscriptionStatus.ACTIVE,
                         SubscriptionStatus.PAST_DUE
                 ))) {
             throw new IllegalStateException(
@@ -94,13 +103,20 @@ public class PaymentService {
         }
 
         Subscription subscription = new Subscription();
-        subscription.setUser(repositoryUser.getReferenceById(userId));
+        var user = repositoryUser.getReferenceById(userId);
+        subscription.setUser(user);
         subscription.setPlan(plan);
         subscription.setStatus(SubscriptionStatus.PENDING_ACTIVATION);
         subscription.setBillingAmount(plan.getPrice());
         subscription.setStartsAt(Instant.now());
 
-        if (plan.getBillingPeriod() == BillingPeriod.YEARLY) {
+        if ("polar".equalsIgnoreCase(paymentProvider)) {
+            GatewayCheckout checkout = polarPaymentGateway.createCheckout(user, plan);
+            subscription.setProvider("polar");
+            subscription.setAutoRenew(checkout.autoRenew());
+            subscription.setCheckoutReference(checkout.checkoutId());
+            subscription.setCheckoutUrl(checkout.checkoutUrl());
+        } else if (plan.getBillingPeriod() == BillingPeriod.YEARLY) {
             String checkoutReference = UUID.randomUUID().toString();
             var link = wompiApiClient.createPaymentLink(
                     checkoutReference,

@@ -52,7 +52,9 @@ class RepositoryTransactionHistoryTest {
 
         Page<TransactionResponse> result = repository.search(
                 List.of(),
-                TransactionSearchCriteria.global(null, null, null),
+                TransactionSearchCriteria.global(
+                        null, null, null, null, null, null, null, null,
+                        null, null, null),
                 pageable);
 
         assertEquals(0, result.getTotalElements());
@@ -134,7 +136,9 @@ class RepositoryTransactionHistoryTest {
 
         Page<TransactionResponse> result = repository.search(
                 List.of(UUID.randomUUID()),
-                TransactionSearchCriteria.global("  ", null, List.of()),
+                TransactionSearchCriteria.global(
+                        "  ", null, List.of(), null, null, null, null,
+                        null, null, null, null),
                 PageRequest.of(0, 10, Sort.by("not-whitelisted")));
 
         assertEquals(1, result.getTotalElements());

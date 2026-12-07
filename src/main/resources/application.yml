@@ -1,4 +1,8 @@
 spring:
+  config:
+    # Load ignored local secrets/config for `./mvnw spring-boot:run` as well as
+    # Docker environments. Real process environment variables still override it.
+    import: optional:file:.env[.properties]
   application:
     name: BFlowStudio
   lifecycle:
@@ -131,10 +135,29 @@ wompi:
   api-secret: ${WOMPI_CLIENT_SECRET}
   webhook-url: ${WOMPI_WEBHOOK_URL:https://api.bflow-studio.com/api/v1/webhooks/wompi}
 
+# Polar uses product IDs (not price IDs) for checkout sessions. Keep this
+# feature flag on Wompi until the sandbox rollout has completed.
+payment:
+  provider: ${PAYMENT_PROVIDER:wompi}
+
+polar:
+  environment: ${POLAR_ENV:sandbox}
+  access-token: ${POLAR_ACCESS_TOKEN:}
+  organization-id: ${POLAR_ORGANIZATION_ID:}
+  webhook-secret: ${POLAR_WEBHOOK_SECRET:}
+  product-id-pro-monthly: ${POLAR_PRODUCT_ID_PRO_MONTHLY:}
+  product-id-pro-yearly: ${POLAR_PRODUCT_ID_PRO_YEARLY:}
+  app-base-url: ${APP_BASE_URL:${FRONTEND_URL:http://localhost:5173}}
+
 management:
   server:
     port: 8081
     address: 127.0.0.1
+    tomcat:
+      accesslog:
+        # Reuse /dev/stdout instead of creating /dev/management_stdout,
+        # which is not writable in the non-root devcontainer.
+        prefix: ""
   info:
     env:
       enabled: true

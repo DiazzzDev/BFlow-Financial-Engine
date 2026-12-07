@@ -82,11 +82,29 @@ Once the application is running you can have Swagger UI available at:
 https://api.bflow-studio.com/swagger-ui/index.html
 ```
 
+## Polar subscriptions
+
+Wompi remains the default provider. To test Polar in its isolated sandbox, set
+`PAYMENT_PROVIDER=polar`, `POLAR_ENV=sandbox`, `POLAR_ACCESS_TOKEN`,
+`POLAR_ORGANIZATION_ID`, `POLAR_WEBHOOK_SECRET`,
+`POLAR_PRODUCT_ID_PRO_MONTHLY`, `POLAR_PRODUCT_ID_PRO_YEARLY`, and
+`APP_BASE_URL`. Do not commit those values.
+
+Create two recurring USD products in the Polar dashboard (monthly and yearly),
+each with a 7-day trial, then put their product IDs in the environment. Register
+the public `POST https://<api-host>/webhooks/polar` endpoint for
+`subscription.created`, `subscription.active`, `subscription.updated`,
+`subscription.canceled`, `subscription.revoked`, `subscription.past_due`,
+`order.paid`, and `order.refunded`. A tunnel such as ngrok is required for local
+webhook tests. Test checkout with Polar sandbox and Stripe test cards before
+using production. Roll back new checkouts immediately by restoring
+`PAYMENT_PROVIDER=wompi`; existing Wompi subscriptions are unchanged.
+
 ## Why BFlow Exists
 
 BFlow was born from a real and daily problem: financial disorder.
 
-Managing money across multiple wallets, cards, cash, and shared funds becomes chaotic very quickly. 
+Managing money across multiple wallets, cards, cash, and shared funds becomes chaotic very quickly.
 Small daily expenses silently destroy weekly budgets, and by mid-week it’s unclear how much money is actually available.
 
 Many people — especially students — try to solve this with:

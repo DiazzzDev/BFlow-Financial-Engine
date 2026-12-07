@@ -9,6 +9,11 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -118,6 +123,13 @@ public class RepositoryTransactionHistory {
                OR UPPER(e.description) LIKE :queryPattern)
           AND (:hasContributorFilter = false
                OR e.user_id IN (:contributorIds))
+          AND (:hasDateFrom = false OR e.date >= :dateFrom)
+          AND (:hasDateTo = false OR e.date <= :dateTo)
+          AND (:hasWalletFilter = false OR e.wallet_id = :filterWalletId)
+          AND (:hasCategoryFilter = false
+               OR e.category_id IN (:categoryIds))
+          AND (:hasMinimumAmount = false OR e.amount >= :minimumAmount)
+          AND (:hasMaximumAmount = false OR e.amount <= :maximumAmount)
         """;
 
     /**
@@ -174,6 +186,13 @@ public class RepositoryTransactionHistory {
            OR UPPER(i.description) LIKE :queryPattern)
       AND (:hasContributorFilter = false
            OR i.user_id IN (:contributorIds))
+      AND (:hasDateFrom = false OR i.date >= :dateFrom)
+      AND (:hasDateTo = false OR i.date <= :dateTo)
+      AND (:hasWalletFilter = false OR i.wallet_id = :filterWalletId)
+      AND (:hasCategoryFilter = false
+           OR i.category_id IN (:categoryIds))
+      AND (:hasMinimumAmount = false OR i.amount >= :minimumAmount)
+      AND (:hasMaximumAmount = false OR i.amount <= :maximumAmount)
     """;
 
     /**
@@ -233,6 +252,14 @@ public class RepositoryTransactionHistory {
       AND (:hasQuery = false OR UPPER(t.description) LIKE :queryPattern)
       AND (:hasContributorFilter = false
            OR t.user_id IN (:contributorIds))
+      AND (:hasDateFromInstant = false
+           OR t.created_at >= :dateFromInstant)
+      AND (:hasDateToExclusiveInstant = false
+           OR t.created_at < :dateToExclusiveInstant)
+      AND (:hasWalletFilter = false OR t.from_wallet_id = :filterWalletId)
+      AND (:hasCategoryFilter = false)
+      AND (:hasMinimumAmount = false OR t.amount >= :minimumAmount)
+      AND (:hasMaximumAmount = false OR t.amount <= :maximumAmount)
     """;
 
     /**
@@ -294,6 +321,15 @@ public class RepositoryTransactionHistory {
 
         boolean hasContributorFilter = criteria.contributorIds() != null
                 && !criteria.contributorIds().isEmpty();
+        boolean hasDateFrom = criteria.dateFrom() != null;
+        boolean hasDateTo = criteria.dateTo() != null;
+        boolean hasDateFromInstant = criteria.dateFromInstant() != null;
+        boolean hasDateToExclusiveInstant = criteria.dateToExclusiveInstant() != null;
+        boolean hasWalletFilter = criteria.filterWalletId() != null;
+        boolean hasCategoryFilter = criteria.categoryIds() != null
+                && !criteria.categoryIds().isEmpty();
+        boolean hasMinimumAmount = criteria.minimumAmount() != null;
+        boolean hasMaximumAmount = criteria.maximumAmount() != null;
 
         // NamedParameterJdbcTemplate expands "IN (:x)" before the SQL
         // engine ever sees the short-circuiting AND/OR, so :x must
@@ -302,6 +338,30 @@ public class RepositoryTransactionHistory {
         List<UUID> contributorIds = hasContributorFilter
                 ? criteria.contributorIds()
                 : List.of(new UUID(0L, 0L));
+        List<UUID> categoryIds = hasCategoryFilter
+                ? criteria.categoryIds()
+                : List.of(new UUID(0L, 0L));
+        UUID filterWalletId = hasWalletFilter
+                ? criteria.filterWalletId()
+                : new UUID(0L, 0L);
+        LocalDate dateFrom = hasDateFrom
+                ? criteria.dateFrom()
+                : LocalDate.of(1, 1, 1);
+        LocalDate dateTo = hasDateTo
+                ? criteria.dateTo()
+                : LocalDate.of(9999, 12, 31);
+        OffsetDateTime dateFromInstant = hasDateFromInstant
+                ? criteria.dateFromInstant().atOffset(ZoneOffset.UTC)
+                : Instant.EPOCH.atOffset(ZoneOffset.UTC);
+        OffsetDateTime dateToExclusiveInstant = hasDateToExclusiveInstant
+                ? criteria.dateToExclusiveInstant().atOffset(ZoneOffset.UTC)
+                : Instant.parse("9999-12-31T23:59:59Z").atOffset(ZoneOffset.UTC);
+        BigDecimal minimumAmount = hasMinimumAmount
+                ? criteria.minimumAmount()
+                : BigDecimal.ZERO;
+        BigDecimal maximumAmount = hasMaximumAmount
+                ? criteria.maximumAmount()
+                : BigDecimal.ZERO;
 
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("walletIds", walletIds)
@@ -309,7 +369,23 @@ public class RepositoryTransactionHistory {
                 .addValue("queryPattern", queryPattern)
                 .addValue("primaryWalletId", criteria.walletId())
                 .addValue("hasContributorFilter", hasContributorFilter)
-                .addValue("contributorIds", contributorIds);
+                .addValue("contributorIds", contributorIds)
+                .addValue("hasDateFrom", hasDateFrom)
+                .addValue("dateFrom", dateFrom)
+                .addValue("hasDateTo", hasDateTo)
+                .addValue("dateTo", dateTo)
+                .addValue("hasDateFromInstant", hasDateFromInstant)
+                .addValue("dateFromInstant", dateFromInstant)
+                .addValue("hasDateToExclusiveInstant", hasDateToExclusiveInstant)
+                .addValue("dateToExclusiveInstant", dateToExclusiveInstant)
+                .addValue("hasWalletFilter", hasWalletFilter)
+                .addValue("filterWalletId", filterWalletId)
+                .addValue("hasCategoryFilter", hasCategoryFilter)
+                .addValue("categoryIds", categoryIds)
+                .addValue("hasMinimumAmount", hasMinimumAmount)
+                .addValue("minimumAmount", minimumAmount)
+                .addValue("hasMaximumAmount", hasMaximumAmount)
+                .addValue("maximumAmount", maximumAmount);
 
         String orderByClause = resolveOrderBy(pageable.getSort());
 

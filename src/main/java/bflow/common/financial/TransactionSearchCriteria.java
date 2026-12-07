@@ -2,6 +2,9 @@ package bflow.common.financial;
 
 import java.util.List;
 import java.util.UUID;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.Instant;
 
 /**
  * Dynamic filter criteria for the unified transaction history query.
@@ -23,7 +26,15 @@ public record TransactionSearchCriteria(
         String query,
         UUID walletId,
         TransactionType type,
-        List<UUID> contributorIds
+        List<UUID> contributorIds,
+        LocalDate dateFrom,
+        LocalDate dateTo,
+        Instant dateFromInstant,
+        Instant dateToExclusiveInstant,
+        UUID filterWalletId,
+        List<UUID> categoryIds,
+        BigDecimal minimumAmount,
+        BigDecimal maximumAmount
 ) {
 
     /**
@@ -37,10 +48,20 @@ public record TransactionSearchCriteria(
     public static TransactionSearchCriteria global(
             final String query,
             final TransactionType type,
-            final List<UUID> contributorIds
+            final List<UUID> contributorIds,
+            final LocalDate dateFrom,
+            final LocalDate dateTo,
+            final Instant dateFromInstant,
+            final Instant dateToExclusiveInstant,
+            final UUID filterWalletId,
+            final List<UUID> categoryIds,
+            final BigDecimal minimumAmount,
+            final BigDecimal maximumAmount
     ) {
         return new TransactionSearchCriteria(
-                query, null, type, contributorIds
+                query, null, type, contributorIds, dateFrom, dateTo,
+                dateFromInstant, dateToExclusiveInstant,
+                filterWalletId, categoryIds, minimumAmount, maximumAmount
         );
     }
 
@@ -60,7 +81,8 @@ public record TransactionSearchCriteria(
             final List<UUID> contributorIds
     ) {
         return new TransactionSearchCriteria(
-                query, walletId, type, contributorIds
+                query, walletId, type, contributorIds, null, null, null,
+                null, null, null, null, null
         );
     }
 }
