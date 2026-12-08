@@ -57,6 +57,10 @@ public class SecurityConfig {
      * @return the built filter chain.
      * @throws Exception if configuration fails.
      */
+    // This API authenticates users with explicit Bearer headers, never browser
+    // cookies. Public auth routes are stateless; signed webhooks validate their
+    // own provider signatures. Keep this scoped exception documented for S4502.
+    @SuppressWarnings("java:S4502")
     @Bean
     public SecurityFilterChain filterChain(final HttpSecurity http)
             throws Exception {

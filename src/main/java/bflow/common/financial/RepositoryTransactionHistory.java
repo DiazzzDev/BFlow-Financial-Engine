@@ -416,7 +416,7 @@ public class RepositoryTransactionHistory {
         dto.setTitle(rs.getString("title"));
         dto.setDescription(rs.getString("description"));
         dto.setAmount(rs.getBigDecimal(AMOUNT_COLUMN));
-        Timestamp timestamp = rs.getTimestamp("txn_date");
+        Timestamp timestamp = rs.getTimestamp(DEFAULT_SORT_COLUMN);
         dto.setDate(timestamp == null ? null : timestamp.toInstant());
         dto.setWalletId(rs.getString("wallet_id"));
         dto.setWalletName(rs.getString("wallet_name"));

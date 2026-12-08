@@ -5,6 +5,7 @@ import bflow.auth.repository.RepositoryUser;
 import bflow.common.i18n.MessageService;
 import bflow.subscription.WompiApiClient;
 import bflow.subscription.gateway.PolarPaymentGateway;
+import bflow.subscription.gateway.GatewayCheckout;
 import bflow.subscription.dto.CheckoutRequest;
 import bflow.subscription.entities.Plan;
 import bflow.subscription.entities.Feature;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -36,6 +38,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -62,7 +65,7 @@ class PaymentServiceTest {
         proMonthly = proMonthlyPlan();
         User user = new User();
         user.setId(userId);
-        when(repositoryPlan.findById(proMonthly.getId()))
+        lenient().when(repositoryPlan.findById(proMonthly.getId()))
                 .thenReturn(Optional.of(proMonthly));
         lenient().when(repositorySubscription.existsByUserIdAndPlanIdAndStatusIn(
                 eq(userId), eq(proMonthly.getId()), any())).thenReturn(false);
@@ -138,6 +141,49 @@ class PaymentServiceTest {
         verify(wompiApiClient, never()).createRecurringLink(anyInt(), any(),
                 any(), any());
         verify(repositorySubscription, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void polarCheckoutPersistsProviderCheckoutDetails() {
+        ReflectionTestUtils.setField(service, "paymentProvider", "polar");
+        when(polarPaymentGateway.createCheckout(any(User.class), eq(proMonthly)))
+                .thenReturn(new GatewayCheckout("https://polar.sh/checkout",
+                        "checkout-polar-1", true));
+
+        var checkout = service.createCheckout(userId,
+                new CheckoutRequest(proMonthly.getId()));
+
+        ArgumentCaptor<Subscription> saved =
+                ArgumentCaptor.forClass(Subscription.class);
+        verify(repositorySubscription).saveAndFlush(saved.capture());
+        assertThat(checkout.checkoutUrl()).isEqualTo("https://polar.sh/checkout");
+        assertThat(saved.getValue().getProvider()).isEqualTo("polar");
+        assertThat(saved.getValue().getCheckoutReference())
+                .isEqualTo("checkout-polar-1");
+        assertThat(saved.getValue().isAutoRenew()).isTrue();
+        verifyNoInteractions(wompiApiClient);
+    }
+
+    @Test
+    void missingPlanFailsBeforeCreatingCheckout() {
+        UUID missingPlanId = UUID.randomUUID();
+        when(repositoryPlan.findById(missingPlanId)).thenReturn(Optional.empty());
+        when(messageService.get("subscription.plan.notFound"))
+                .thenReturn("Plan not found");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                service.createCheckout(userId, new CheckoutRequest(missingPlanId)))
+                .isInstanceOf(jakarta.persistence.EntityNotFoundException.class)
+                .hasMessage("Plan not found");
+        verify(repositorySubscription, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void renewalCheckoutRejectsNonAnnualPlans() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                service.createRenewalCheckout(userId, proMonthly.getId()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("only supported for annual plans");
     }
 
     @Test
