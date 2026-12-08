@@ -18,6 +18,10 @@ public final class EndpointPolicyResolver {
             return "GMAIL_SYNC";
         }
 
+        if (path.equals("/api/v1/subscriptions/checkout")) {
+            return "SUBSCRIPTION_CHECKOUT";
+        }
+
         if (path.equals("/api/auth/login")) {
             return "LOGIN";
         }

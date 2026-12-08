@@ -120,6 +120,15 @@ public interface RepositorySubscription
             String providerSubscriberId
     );
 
+    Optional<Subscription> findByProviderSubscriptionId(
+            String providerSubscriptionId
+    );
+
+    Optional<Subscription> findFirstByUserIdAndProviderOrderByCreatedAtDesc(
+            UUID userId,
+            String provider
+    );
+
     /**
      * Find subscriptions by email and billing amount.
      *

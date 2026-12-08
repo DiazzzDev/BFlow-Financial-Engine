@@ -372,6 +372,7 @@ public class RecurringExecutionService {
         }
 
         return switch (frequency) {
+            case ONCE -> startDate;
             case DAILY -> startDate.plusDays(nextMultiple(
                     ChronoUnit.DAYS.between(startDate, today), interval));
             case WEEKLY -> startDate.plusDays(nextMultiple(

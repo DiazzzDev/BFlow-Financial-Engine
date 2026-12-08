@@ -244,7 +244,15 @@ public class RecurringLinkService {
                     ));
         }
         try {
-            return RecurringFrequency.valueOf(raw.trim().toUpperCase());
+            RecurringFrequency frequency = RecurringFrequency.valueOf(
+                    raw.trim().toUpperCase());
+            if (frequency == RecurringFrequency.ONCE) {
+                throw new IllegalArgumentException(
+                        messageService.get(
+                                "recurring.recurrencePattern.unsupported", raw
+                        ));
+            }
+            return frequency;
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException(
                     messageService.get(
@@ -257,6 +265,7 @@ public class RecurringLinkService {
             final LocalDate start, final RecurringFrequency frequency
     ) {
         LocalDate candidate = switch (frequency) {
+            case ONCE -> start;
             case DAILY -> start.plusDays(DEFAULT_INTERVAL);
             case WEEKLY -> start.plusWeeks(DEFAULT_INTERVAL);
             case MONTHLY -> start.plusMonths(DEFAULT_INTERVAL);
@@ -267,8 +276,10 @@ public class RecurringLinkService {
         // When it is imported or created with a historical date, advance the
         // template to the next current occurrence instead of replaying all
         // missed executions one scheduler run at a time.
-        while (candidate.isBefore(LocalDate.now(clock))) {
+        while (frequency != RecurringFrequency.ONCE
+                && candidate.isBefore(LocalDate.now(clock))) {
             candidate = switch (frequency) {
+                case ONCE -> candidate;
                 case DAILY -> candidate.plusDays(DEFAULT_INTERVAL);
                 case WEEKLY -> candidate.plusWeeks(DEFAULT_INTERVAL);
                 case MONTHLY -> candidate.plusMonths(DEFAULT_INTERVAL);

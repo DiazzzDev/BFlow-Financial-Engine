@@ -357,7 +357,8 @@ public class ServiceWallet {
         // Create Wallet entity with proper BigDecimal handling
         Wallet wallet = new Wallet();
         wallet.setName(request.getName().trim());
-        wallet.setDescription(request.getDescription());
+        wallet.setDescription(request.getDescription() == null
+                ? "" : request.getDescription());
         wallet.setCurrency(request.getCurrency());
 
         // Set balance = initialValue with proper scale and rounding

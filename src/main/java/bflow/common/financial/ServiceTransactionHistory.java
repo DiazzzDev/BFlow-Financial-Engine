@@ -43,9 +43,7 @@ public class ServiceTransactionHistory {
      */
     public Page<TransactionResponse> getGlobalHistory(
             final UUID userId,
-            final String query,
-            final TransactionType type,
-            final List<UUID> contributorIds,
+            final TransactionSearchCriteria criteria,
             final Pageable pageable
     ) {
         userService.validateUserActive(userId);
@@ -55,9 +53,7 @@ public class ServiceTransactionHistory {
         );
 
         return repositoryTransactionHistory.search(
-                walletIds,
-                TransactionSearchCriteria.global(query, type, contributorIds),
-                pageable
+                walletIds, criteria, pageable
         );
     }
 

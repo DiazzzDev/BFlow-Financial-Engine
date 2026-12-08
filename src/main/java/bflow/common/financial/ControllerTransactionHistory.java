@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.UUID;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -65,14 +68,25 @@ public class ControllerTransactionHistory {
                     schema = @Schema(implementation = TransactionType.class))
             @RequestParam(required = false) final TransactionType type,
             @RequestParam(required = false) final List<UUID> contributorIds,
+            @RequestParam(required = false) final LocalDate dateFrom,
+            @RequestParam(required = false) final LocalDate dateTo,
+            @RequestParam(required = false) final Instant dateFromInstant,
+            @RequestParam(required = false) final Instant dateToExclusiveInstant,
+            @RequestParam(required = false) final UUID filterWalletId,
+            @RequestParam(required = false) final List<UUID> categoryIds,
+            @RequestParam(required = false) final BigDecimal minimumAmount,
+            @RequestParam(required = false) final BigDecimal maximumAmount,
             final Pageable pageable,
             final HttpServletRequest request
     ) {
         UUID userId = currentUserService.getCurrentUserId(authentication);
+        TransactionSearchCriteria criteria = TransactionSearchCriteria.global(
+                query, type, contributorIds, dateFrom, dateTo,
+                dateFromInstant, dateToExclusiveInstant, filterWalletId,
+                categoryIds, minimumAmount, maximumAmount
+        );
         Page<TransactionResponse> history = serviceTransactionHistory
-                .getGlobalHistory(
-                        userId, query, type, contributorIds, pageable
-                );
+                .getGlobalHistory(userId, criteria, pageable);
 
         return ApiResponse.success(
                 messageService.get("transactionHistory.retrieved"),

@@ -3,6 +3,7 @@ package bflow.subscription.services;
 import bflow.auth.entities.User;
 import bflow.common.i18n.MessageService;
 import bflow.subscription.WompiApiClient;
+import bflow.subscription.gateway.PolarPaymentGateway;
 import bflow.subscription.dto.SubscriptionResponse;
 import bflow.subscription.entities.Plan;
 import bflow.subscription.entities.Subscription;
@@ -39,6 +40,9 @@ public class SubscriptionService {
 
     /** Client used to deactivate recurring Wompi links. */
     private final WompiApiClient wompiApiClient;
+
+    /** Polar cancellation is reflected locally only after its webhook. */
+    private final PolarPaymentGateway polarPaymentGateway;
 
     /** Service for resolving localized messages. */
     private final MessageService messageService;
@@ -88,6 +92,23 @@ public class SubscriptionService {
             );
         }
 
+        if ("polar".equals(subscription.getProvider())) {
+            polarPaymentGateway.cancel(subscription);
+            subscription.setCancelAtPeriodEnd(true);
+            subscription.setAutoRenew(false);
+            Instant accessEndsAt = subscription.getTrialEndsAt() != null
+                    && subscription.getTrialEndsAt().isAfter(Instant.now())
+                    ? subscription.getTrialEndsAt()
+                    : subscription.getCurrentPeriodEnd();
+            if (accessEndsAt != null) {
+                subscription.setNextBillingAt(accessEndsAt);
+            }
+            repositorySubscription.save(subscription);
+            log.info("Cancelación solicitada a Polar para subscription {}",
+                    subscription.getId());
+            return;
+        }
+
         if (subscription.getStatus() != SubscriptionStatus.ACTIVE
                 && subscription.getStatus() != SubscriptionStatus.PAST_DUE) {
             throw new IllegalStateException(
@@ -129,6 +150,16 @@ public class SubscriptionService {
         subscription.setEndsAt(Instant.now());
         subscription.setNextBillingAt(null);
         repositorySubscription.save(subscription);
+    }
+
+    /** Return a provider-hosted billing portal for the current Polar customer. */
+    @Transactional(readOnly = true)
+    public String customerPortal(final UUID userId) {
+        Subscription subscription = repositorySubscription
+                .findFirstByUserIdAndProviderOrderByCreatedAtDesc(userId, "polar")
+                .orElseThrow(() -> new IllegalStateException(
+                        "No Polar subscription found for this user"));
+        return polarPaymentGateway.createCustomerPortal(subscription);
     }
 
     /**

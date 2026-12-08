@@ -83,6 +83,14 @@ public class RecurringTransactionExecutor {
             createIncome(recurring);
         }
 
+        if (recurring.getFrequency()
+                == bflow.recurring.enums.RecurringFrequency.ONCE) {
+            recurring.setActive(false);
+            recurring.setFailedAttempts(0);
+            recurring.setLastFailureReason(null);
+            return;
+        }
+
         updateNextExecution(recurring, today);
         recurring.setFailedAttempts(0);
         recurring.setLastFailureReason(null);
@@ -183,6 +191,9 @@ public class RecurringTransactionExecutor {
         LocalDate nextDate = next;
 
         switch (recurring.getFrequency()) {
+            case ONCE:
+                recurring.setActive(false);
+                return;
             case DAILY:
                 nextDate = next.plusDays(recurring.getIntervalValue());
                 break;
@@ -217,6 +228,7 @@ public class RecurringTransactionExecutor {
             final LocalDate date, final RecurringTransaction recurring
     ) {
         return switch (recurring.getFrequency()) {
+            case ONCE -> date;
             case DAILY -> date.plusDays(recurring.getIntervalValue());
             case WEEKLY -> date.plusWeeks(recurring.getIntervalValue());
             case MONTHLY -> date.plusMonths(recurring.getIntervalValue());

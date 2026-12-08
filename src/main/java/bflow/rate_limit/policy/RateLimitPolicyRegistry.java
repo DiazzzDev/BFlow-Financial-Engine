@@ -29,6 +29,9 @@ public final class RateLimitPolicyRegistry {
             new RateLimitPolicy(100, Duration.ofMinutes(3)),
 
             "GMAIL_SYNC",
+            new RateLimitPolicy(5, Duration.ofMinutes(15)),
+
+            "SUBSCRIPTION_CHECKOUT",
             new RateLimitPolicy(5, Duration.ofMinutes(15))
     );
 

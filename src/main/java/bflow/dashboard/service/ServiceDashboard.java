@@ -161,24 +161,44 @@ public class ServiceDashboard {
                 .sumBalanceByWalletIds(scopedWalletIds);
 
         LocalDate today = LocalDate.now(clock);
-        LocalDate startOfMonth = today.withDayOfMonth(1);
-
-        BigDecimal monthIncome = repositoryIncome
-                .sumByWalletsAndDateRange(scopedWalletIds, startOfMonth, today);
-        BigDecimal monthExpenses = repositoryExpense
-                .sumByWalletsAndDateRange(scopedWalletIds, startOfMonth, today);
+        MonthlyMovementTotals monthlyTotals = getMonthlyMovementTotals(
+                scopedWalletIds, today);
 
         Double percentageChange = null;
         if (walletId == null) {
             BigDecimal balanceStartOfMonth = currentBalance
-                    .subtract(monthIncome)
-                    .add(monthExpenses);
+                    .subtract(monthlyTotals.income())
+                    .add(monthlyTotals.expenses());
             percentageChange = calculatePercentageChange(
                     balanceStartOfMonth, currentBalance);
         }
 
         return new BalanceSummaryResponse(
-                currentBalance, percentageChange, monthIncome, monthExpenses);
+                currentBalance,
+                percentageChange,
+                monthlyTotals.income(),
+                monthlyTotals.expenses());
+    }
+
+    /**
+     * Totals only income and expense movements whose transaction dates fall
+     * in the current business-calendar month. Transfers and opening balances
+     * are intentionally excluded from these dashboard figures.
+     *
+     * @param walletIds wallet scope selected by the caller
+     * @param today current date in the configured business timezone
+     * @return month-to-date income and expense totals
+     */
+    private MonthlyMovementTotals getMonthlyMovementTotals(
+            final List<UUID> walletIds,
+            final LocalDate today
+    ) {
+        LocalDate firstDayOfMonth = today.withDayOfMonth(1);
+        BigDecimal income = repositoryIncome.sumByWalletsAndDateRange(
+                walletIds, firstDayOfMonth, today);
+        BigDecimal expenses = repositoryExpense.sumByWalletsAndDateRange(
+                walletIds, firstDayOfMonth, today);
+        return new MonthlyMovementTotals(income, expenses);
     }
 
     /**
@@ -369,6 +389,11 @@ public class ServiceDashboard {
         }
         return String.valueOf(date.getDayOfMonth());
     }
+
+    private record MonthlyMovementTotals(
+            BigDecimal income,
+            BigDecimal expenses
+    ) { }
 
     private record StatisticsRange(LocalDate start, LocalDate end) { }
 

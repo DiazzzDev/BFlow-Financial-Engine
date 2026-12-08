@@ -96,6 +96,38 @@ public class Subscription {
     @Column(name = "provider_subscriber_id")
     private String providerSubscriberId;
 
+    /** Payment provider that owns this subscription (Wompi or Polar). */
+    @Column(nullable = false, length = 20)
+    private String provider = "wompi";
+
+    /** Polar customer identifier, when the subscription is managed by Polar. */
+    @Column(name = "provider_customer_id")
+    private String providerCustomerId;
+
+    /** Polar subscription identifier, when the subscription is managed by Polar. */
+    @Column(name = "provider_subscription_id")
+    private String providerSubscriptionId;
+
+    /** Polar product identifier selected by the customer. */
+    @Column(name = "provider_product_id")
+    private String providerProductId;
+
+    /** End of the free trial, if the provider granted one. */
+    @Column(name = "trial_ends_at")
+    private Instant trialEndsAt;
+
+    /** End of the current provider billing period. */
+    @Column(name = "current_period_end")
+    private Instant currentPeriodEnd;
+
+    /** Whether cancellation is scheduled at the end of the period. */
+    @Column(name = "cancel_at_period_end")
+    private boolean cancelAtPeriodEnd;
+
+    /** Provider event time last applied to this record, for out-of-order events. */
+    @Column(name = "provider_event_at")
+    private Instant providerEventAt;
+
     @Column(name = "billing_email")
     private String billingEmail;
 

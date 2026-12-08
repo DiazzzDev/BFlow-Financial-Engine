@@ -24,9 +24,10 @@ FROM eclipse-temurin:21-jre-noble
 
 WORKDIR /app
 
-# Keep Ubuntu security packages current in the runtime image (including apt CVE fixes).
+# Apply all available Ubuntu package updates in the runtime image. Updating only
+# apt leaves vulnerable base packages such as libc, OpenSSL, and Kerberos behind.
 RUN apt-get update \
-    && apt-get install --only-upgrade -y apt libapt-pkg6.0t64 \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Create a non-root user for security

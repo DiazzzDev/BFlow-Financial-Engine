@@ -8,10 +8,18 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.Instant;
+import java.time.Month;
+import java.time.ZoneOffset;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -118,6 +126,13 @@ public class RepositoryTransactionHistory {
                OR UPPER(e.description) LIKE :queryPattern)
           AND (:hasContributorFilter = false
                OR e.user_id IN (:contributorIds))
+          AND (:hasDateFrom = false OR e.date >= :dateFrom)
+          AND (:hasDateTo = false OR e.date <= :dateTo)
+          AND (:hasWalletFilter = false OR e.wallet_id = :filterWalletId)
+          AND (:hasCategoryFilter = false
+               OR e.category_id IN (:categoryIds))
+          AND (:hasMinimumAmount = false OR e.amount >= :minimumAmount)
+          AND (:hasMaximumAmount = false OR e.amount <= :maximumAmount)
         """;
 
     /**
@@ -174,6 +189,13 @@ public class RepositoryTransactionHistory {
            OR UPPER(i.description) LIKE :queryPattern)
       AND (:hasContributorFilter = false
            OR i.user_id IN (:contributorIds))
+      AND (:hasDateFrom = false OR i.date >= :dateFrom)
+      AND (:hasDateTo = false OR i.date <= :dateTo)
+      AND (:hasWalletFilter = false OR i.wallet_id = :filterWalletId)
+      AND (:hasCategoryFilter = false
+           OR i.category_id IN (:categoryIds))
+      AND (:hasMinimumAmount = false OR i.amount >= :minimumAmount)
+      AND (:hasMaximumAmount = false OR i.amount <= :maximumAmount)
     """;
 
     /**
@@ -233,6 +255,14 @@ public class RepositoryTransactionHistory {
       AND (:hasQuery = false OR UPPER(t.description) LIKE :queryPattern)
       AND (:hasContributorFilter = false
            OR t.user_id IN (:contributorIds))
+      AND (:hasDateFromInstant = false
+           OR t.created_at >= :dateFromInstant)
+      AND (:hasDateToExclusiveInstant = false
+           OR t.created_at < :dateToExclusiveInstant)
+      AND (:hasWalletFilter = false OR t.from_wallet_id = :filterWalletId)
+      AND (:hasCategoryFilter = false)
+      AND (:hasMinimumAmount = false OR t.amount >= :minimumAmount)
+      AND (:hasMaximumAmount = false OR t.amount <= :maximumAmount)
     """;
 
     /**
@@ -276,98 +306,136 @@ public class RepositoryTransactionHistory {
             return Page.empty(pageable);
         }
 
-        // Only build the branches relevant to the requested type — if
-        // ?type=INCOME, EXPENSE and TRANSFER never touch the DB at all.
-        String unifiedSelect = criteria.type() != null
-                ? BRANCHES_BY_TYPE.get(criteria.type())
-                : String.join(
-                "\nUNION ALL\n",
-                EXPENSE_BRANCH, INCOME_BRANCH, TRANSFER_BRANCH
-        );
-
-        boolean hasQuery = criteria.query() != null
-                && !criteria.query().isBlank();
-
-        String queryPattern = hasQuery
-                ? "%" + criteria.query().trim().toUpperCase() + "%"
-                : null;
-
-        boolean hasContributorFilter = criteria.contributorIds() != null
-                && !criteria.contributorIds().isEmpty();
-
-        // NamedParameterJdbcTemplate expands "IN (:x)" before the SQL
-        // engine ever sees the short-circuiting AND/OR, so :x must
-        // always be non-empty — a sentinel UUID that can never match
-        // a real row stands in when the filter isn't active.
-        List<UUID> contributorIds = hasContributorFilter
-                ? criteria.contributorIds()
-                : List.of(new UUID(0L, 0L));
-
-        MapSqlParameterSource params = new MapSqlParameterSource()
-                .addValue("walletIds", walletIds)
-                .addValue("hasQuery", hasQuery)
-                .addValue("queryPattern", queryPattern)
-                .addValue("primaryWalletId", criteria.walletId())
-                .addValue("hasContributorFilter", hasContributorFilter)
-                .addValue("contributorIds", contributorIds);
-
-        String orderByClause = resolveOrderBy(pageable.getSort());
-
+        String unifiedSelect = selectBranches(criteria);
+        MapSqlParameterSource params = searchParameters(walletIds, criteria);
         String dataSql = "SELECT * FROM (" + unifiedSelect + ") unified "
-                + "ORDER BY " + orderByClause + " LIMIT :limit OFFSET :offset";
+                + "ORDER BY " + resolveOrderBy(pageable.getSort())
+                + " LIMIT :limit OFFSET :offset";
         params.addValue("limit", pageable.getPageSize());
         params.addValue("offset", pageable.getOffset());
 
-        List<TransactionResponse> content =
-                jdbc.query(dataSql, params, (rs, rowNum) -> {
-                    TransactionResponse dto = new TransactionResponse();
-                    dto.setId(rs.getString("id"));
-                    dto.setType(TransactionType.valueOf(rs.getString("type")));
-                    dto.setTitle(rs.getString("title"));
-                    dto.setDescription(rs.getString("description"));
-                    dto.setAmount(rs.getBigDecimal(AMOUNT_COLUMN));
-                    Timestamp ts = rs.getTimestamp("txn_date");
-                    dto.setDate(ts != null ? ts.toInstant() : null);
-                    dto.setWalletId(rs.getString("wallet_id"));
-                    dto.setWalletName(rs.getString("wallet_name"));
-                    dto.setCounterpartWalletId(
-                            rs.getString("counterpart_wallet_id")
-                    );
-
-                    dto.setCounterpartWalletName(
-                            rs.getString("counterpart_wallet_name")
-                    );
-
-                    dto.setCategoryId(rs.getString("category_id"));
-                    dto.setCategoryName(rs.getString("category_name"));
-                    dto.setCategoryIcon(rs.getString("category_icon"));
-                    dto.setCategoryColor(rs.getString("category_color"));
-                    dto.setContributorId(rs.getString("contributor_id"));
-
-                    // Only worth showing who made it when someone else could
-                    // have — on a solo wallet it's always you.
-                    if (rs.getInt("member_count") > 1) {
-                        dto.setContributorName(
-                            rs.getString("contributor_name")
-                        );
-                        dto.setContributorEmail(
-                            rs.getString("contributor_email")
-                        );
-                        dto.setContributorPictureUrl(
-                                rs.getString("contributor_picture_url")
-                        );
-                    }
-
-                    dto.setStatus(rs.getString("status"));
-                    dto.setSource(rs.getString("source"));
-                    return dto;
-                });
-
-        String countSql =
-                "SELECT COUNT(*) FROM (" + unifiedSelect + ") unified";
+        List<TransactionResponse> content = jdbc.query(
+                dataSql, params, (rs, rowNum) -> mapTransaction(rs)
+        );
+        String countSql = "SELECT COUNT(*) FROM (" + unifiedSelect + ") unified";
         Long total = jdbc.queryForObject(countSql, params, Long.class);
-
         return new PageImpl<>(content, pageable, total != null ? total : 0L);
+    }
+
+    private String selectBranches(final TransactionSearchCriteria criteria) {
+        if (criteria.type() != null) {
+            return BRANCHES_BY_TYPE.get(criteria.type());
+        }
+        return String.join(
+                "\nUNION ALL\n", EXPENSE_BRANCH, INCOME_BRANCH, TRANSFER_BRANCH
+        );
+    }
+
+    private MapSqlParameterSource searchParameters(
+            final List<UUID> walletIds,
+            final TransactionSearchCriteria criteria
+    ) {
+        boolean hasQuery = hasText(criteria.query());
+        boolean hasContributorFilter = hasValues(criteria.contributorIds());
+        boolean hasDateFrom = criteria.dateFrom() != null;
+        boolean hasDateTo = criteria.dateTo() != null;
+        boolean hasDateFromInstant = criteria.dateFromInstant() != null;
+        boolean hasDateToExclusiveInstant =
+                criteria.dateToExclusiveInstant() != null;
+        boolean hasWalletFilter = criteria.filterWalletId() != null;
+        boolean hasCategoryFilter = hasValues(criteria.categoryIds());
+        boolean hasMinimumAmount = criteria.minimumAmount() != null;
+        boolean hasMaximumAmount = criteria.maximumAmount() != null;
+
+        // IN parameters must be non-empty even when their predicate is disabled.
+        List<UUID> contributorIds = valuesOrSentinel(criteria.contributorIds());
+        List<UUID> categoryIds = valuesOrSentinel(criteria.categoryIds());
+        UUID filterWalletId = valueOrSentinel(criteria.filterWalletId());
+
+        return new MapSqlParameterSource()
+                .addValue("walletIds", walletIds)
+                .addValue("hasQuery", hasQuery)
+                .addValue("queryPattern", queryPattern(criteria.query(), hasQuery))
+                .addValue("primaryWalletId", criteria.walletId())
+                .addValue("hasContributorFilter", hasContributorFilter)
+                .addValue("contributorIds", contributorIds)
+                .addValue("hasDateFrom", hasDateFrom)
+                .addValue("dateFrom", Objects.requireNonNullElse(
+                        criteria.dateFrom(), LocalDate.of(1, Month.JANUARY, 1)))
+                .addValue("hasDateTo", hasDateTo)
+                .addValue("dateTo", Objects.requireNonNullElse(
+                        criteria.dateTo(), LocalDate.of(9999, Month.DECEMBER, 31)))
+                .addValue("hasDateFromInstant", hasDateFromInstant)
+                .addValue("dateFromInstant", Objects.requireNonNullElse(
+                        criteria.dateFromInstant(), Instant.EPOCH)
+                        .atOffset(ZoneOffset.UTC))
+                .addValue("hasDateToExclusiveInstant", hasDateToExclusiveInstant)
+                .addValue("dateToExclusiveInstant", Objects.requireNonNullElse(
+                        criteria.dateToExclusiveInstant(),
+                        Instant.parse("9999-12-31T23:59:59Z"))
+                        .atOffset(ZoneOffset.UTC))
+                .addValue("hasWalletFilter", hasWalletFilter)
+                .addValue("filterWalletId", filterWalletId)
+                .addValue("hasCategoryFilter", hasCategoryFilter)
+                .addValue("categoryIds", categoryIds)
+                .addValue("hasMinimumAmount", hasMinimumAmount)
+                .addValue("minimumAmount", Objects.requireNonNullElse(
+                        criteria.minimumAmount(), BigDecimal.ZERO))
+                .addValue("hasMaximumAmount", hasMaximumAmount)
+                .addValue("maximumAmount", Objects.requireNonNullElse(
+                        criteria.maximumAmount(), BigDecimal.ZERO));
+    }
+
+    private static boolean hasText(final String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private static boolean hasValues(final List<?> values) {
+        return values != null && !values.isEmpty();
+    }
+
+    private static String queryPattern(final String query,
+                                       final boolean hasQuery) {
+        return hasQuery ? "%" + query.trim().toUpperCase() + "%" : null;
+    }
+
+    private static List<UUID> valuesOrSentinel(final List<UUID> values) {
+        return hasValues(values) ? values : List.of(new UUID(0L, 0L));
+    }
+
+    private static UUID valueOrSentinel(final UUID value) {
+        return value != null ? value : new UUID(0L, 0L);
+    }
+
+    private TransactionResponse mapTransaction(final ResultSet rs)
+            throws SQLException {
+        TransactionResponse dto = new TransactionResponse();
+        dto.setId(rs.getString("id"));
+        dto.setType(TransactionType.valueOf(rs.getString("type")));
+        dto.setTitle(rs.getString("title"));
+        dto.setDescription(rs.getString("description"));
+        dto.setAmount(rs.getBigDecimal(AMOUNT_COLUMN));
+        Timestamp timestamp = rs.getTimestamp(DEFAULT_SORT_COLUMN);
+        dto.setDate(timestamp == null ? null : timestamp.toInstant());
+        dto.setWalletId(rs.getString("wallet_id"));
+        dto.setWalletName(rs.getString("wallet_name"));
+        dto.setCounterpartWalletId(rs.getString("counterpart_wallet_id"));
+        dto.setCounterpartWalletName(
+                rs.getString("counterpart_wallet_name"));
+        dto.setCategoryId(rs.getString("category_id"));
+        dto.setCategoryName(rs.getString("category_name"));
+        dto.setCategoryIcon(rs.getString("category_icon"));
+        dto.setCategoryColor(rs.getString("category_color"));
+        dto.setContributorId(rs.getString("contributor_id"));
+        if (rs.getInt("member_count") > 1) {
+            dto.setContributorName(rs.getString("contributor_name"));
+            dto.setContributorEmail(rs.getString("contributor_email"));
+            dto.setContributorPictureUrl(
+                    rs.getString("contributor_picture_url"));
+        }
+        dto.setStatus(rs.getString("status"));
+        dto.setSource(rs.getString("source"));
+        return dto;
     }
 
     /**
