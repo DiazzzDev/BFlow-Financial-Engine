@@ -1,3 +1,16 @@
+resource "aws_ecr_registry_scanning_configuration" "backend" {
+  scan_type = "BASIC"
+
+  rule {
+    scan_frequency = "SCAN_ON_PUSH"
+
+    repository_filter {
+      filter      = var.ecr_repository_name
+      filter_type = "WILDCARD"
+    }
+  }
+}
+
 resource "aws_ecr_repository" "backend" {
   name                 = var.ecr_repository_name
   image_tag_mutability = "IMMUTABLE"

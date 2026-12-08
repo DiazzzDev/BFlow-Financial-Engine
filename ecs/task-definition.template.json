@@ -198,10 +198,6 @@
           "valueFrom": "${POLAR_SECRET_ARN}:POLAR_ACCESS_TOKEN::"
         },
         {
-          "name": "POLAR_ORGANIZATION_ID",
-          "valueFrom": "${POLAR_SECRET_ARN}:POLAR_ORGANIZATION_ID::"
-        },
-        {
           "name": "POLAR_WEBHOOK_SECRET",
           "valueFrom": "${POLAR_SECRET_ARN}:POLAR_WEBHOOK_SECRET::"
         },

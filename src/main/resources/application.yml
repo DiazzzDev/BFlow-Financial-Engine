@@ -143,7 +143,6 @@ payment:
 polar:
   environment: ${POLAR_ENV:sandbox}
   access-token: ${POLAR_ACCESS_TOKEN:}
-  organization-id: ${POLAR_ORGANIZATION_ID:}
   webhook-secret: ${POLAR_WEBHOOK_SECRET:}
   product-id-pro-monthly: ${POLAR_PRODUCT_ID_PRO_MONTHLY:}
   product-id-pro-yearly: ${POLAR_PRODUCT_ID_PRO_YEARLY:}
