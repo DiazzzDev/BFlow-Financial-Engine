@@ -37,6 +37,7 @@ public interface BudgetDetailMapper {
     @Mapping(target = "thresholdCritical", source = "view.thresholdCritical")
     @Mapping(target = "transactionCount", source = "view.transactionCount")
     @Mapping(target = "averageDailySpend", source = "view.averageDailySpend")
+    @Mapping(target = "projectedRemainingSpend", source = "view.projectedRemainingSpend")
     @Mapping(target = "projectedTotal", source = "view.projectedTotal")
     @Mapping(target = "spendingTrend", source = "view.spendingTrend")
     @Mapping(target = "recentActivity", source = "view.recentActivity")

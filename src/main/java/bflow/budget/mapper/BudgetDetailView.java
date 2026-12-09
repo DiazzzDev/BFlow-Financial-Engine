@@ -31,6 +31,7 @@ import java.util.List;
  * @param thresholdCritical critical threshold
  * @param transactionCount number of transactions in the evaluated range
  * @param averageDailySpend average daily spend
+ * @param projectedRemainingSpend projected spend during the remaining days
  * @param projectedTotal projected period spend
  * @param spendingTrend cumulative spending trend
  * @param recentActivity recent budget activity
@@ -51,6 +52,7 @@ public record BudgetDetailView(
         Integer thresholdCritical,
         int transactionCount,
         BigDecimal averageDailySpend,
+        BigDecimal projectedRemainingSpend,
         BigDecimal projectedTotal,
         List<SpendingTrendPoint> spendingTrend,
         List<RecentActivityItem> recentActivity

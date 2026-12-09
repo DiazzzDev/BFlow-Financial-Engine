@@ -160,23 +160,28 @@ jobs:
             --role-name "$(basename "$TEXTRACT_SNS_ROLE_ARN")" \
             >/dev/null
 
-      - name: Validate Secrets Manager secret
+      - name: Validate Secrets Manager secrets and current versions
+        env:
+          RDS_SECRET_ARN: ${{ secrets.RDS_SECRET_ARN }}
+          WOMPI_SECRET_ARN: ${{ secrets.WOMPI_SECRET_ARN }}
+          POLAR_SECRET_ARN: ${{ secrets.POLAR_SECRET_ARN }}
+          FIREBASE_SECRET_ARN: ${{ secrets.FIREBASE_SECRET_ARN }}
+          GMAIL_SECRET_ARN: ${{ secrets.GMAIL_SECRET_ARN }}
         run: |
-          aws secretsmanager describe-secret \
-            --secret-id "${{ secrets.RDS_SECRET_ARN }}" \
-            >/dev/null
+          set -euo pipefail
 
-          aws secretsmanager describe-secret \
-            --secret-id "${{ secrets.WOMPI_SECRET_ARN }}" \
-            >/dev/null
+          for var in RDS_SECRET_ARN WOMPI_SECRET_ARN POLAR_SECRET_ARN FIREBASE_SECRET_ARN GMAIL_SECRET_ARN; do
+            secret_arn="${!var}"
+            stages=$(aws secretsmanager describe-secret \
+              --secret-id "$secret_arn" \
+              --query 'VersionIdsToStages.*[]' \
+              --output text)
 
-          aws secretsmanager describe-secret \
-            --secret-id "${{ secrets.POLAR_SECRET_ARN }}" \
-            >/dev/null
-
-          aws secretsmanager describe-secret \
-            --secret-id "${{ secrets.FIREBASE_SECRET_ARN }}" \
-            >/dev/null
+            if ! tr '\t' '\n' <<< "$stages" | grep -qx 'AWSCURRENT'; then
+              echo "::error::$var exists but has no version marked AWSCURRENT."
+              exit 1
+            fi
+          done
 
       - name: Validate ECR repository
         run: |
@@ -475,4 +480,4 @@ jobs:
         run: |
           echo "Deployment completed successfully."
           echo "Task definition family: ${{ vars.ECS_TASK_FAMILY }}"
-          echo "DNS is synced independently by the Terraform-managed dns-sync Lambda on every ECS Task State Change."
+          echo "DNS synchronization remains handled by the existing Lambda automation."
