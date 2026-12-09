@@ -582,6 +582,9 @@ public class BudgetService {
         )
                 : null;
         BigDecimal projectedTotal = null;
+        BigDecimal projectedRemainingSpend = avgDaily == null
+                ? null
+                : avgDaily.multiply(BigDecimal.valueOf(daysLeft));
         if (avgDaily != null) {
             long totalPeriodDays = ChronoUnit.DAYS.between(start, end) + 1;
             projectedTotal = avgDaily.multiply(
@@ -608,6 +611,7 @@ public class BudgetService {
                 budget.getThresholdCritical(),
                 periodExpenses.size(),
                 avgDaily,
+                projectedRemainingSpend,
                 projectedTotal,
                 buildSpendingTrend(periodExpenses, start, rangeEnd),
                 buildRecentActivity(budget, start, rangeEnd)

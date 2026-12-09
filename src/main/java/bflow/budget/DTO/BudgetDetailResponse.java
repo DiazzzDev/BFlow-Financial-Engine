@@ -83,6 +83,9 @@ public class BudgetDetailResponse {
     /** Average amount spent per elapsed day in the current period. */
     private BigDecimal averageDailySpend;
 
+    /** Projected amount to be spent during the remaining days. */
+    private BigDecimal projectedRemainingSpend;
+
     /**
      * Projected total spend at period end, based on the current
      * average daily spend. Null if no days have elapsed yet.
