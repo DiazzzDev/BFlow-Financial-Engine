@@ -13,6 +13,7 @@ frontend_origins       = ["https://bflow-studio.com", "https://www.bflow-studio.
 budget_limit_usd       = "20"
 budget_notification_emails = ["replace-with-a-monitored-email@example.com"]
 ecr_lifecycle_max_images = null # no lifecycle policy exists yet; opt in deliberately.
+ecs_off_hours_enabled   = true # production: stop at 00:00 and start at 08:00 El Salvador time.
 
 ecs_ingress_rules = [
   {
