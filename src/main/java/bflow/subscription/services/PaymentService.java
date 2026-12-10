@@ -92,6 +92,7 @@ public class PaymentService {
                 plan.getId(),
                 List.of(
                         SubscriptionStatus.PENDING_ACTIVATION,
+                        SubscriptionStatus.ACTIVE,
                         SubscriptionStatus.PAST_DUE
                 ))) {
             throw new IllegalStateException(

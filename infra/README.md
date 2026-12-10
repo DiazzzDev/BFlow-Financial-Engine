@@ -21,12 +21,6 @@ containers, OCR messaging, the GitHub OIDC deploy role, budget, optional RDS,
 optional Cognito client, and optional DNS-sync Lambda. Secret **values** do not
 enter Terraform state: create/update them directly in AWS Secrets Manager.
 
-ECR Basic Scanning is managed at the private-registry level for the backend
-repository and scans images on push. Repository-level `scan_on_push` remains
-enabled as a compatible setting. Previously pushed images are not automatically
-rescanned; start a manual scan for those images in ECR. Basic Scanning reports
-operating-system package CVEs.
-
 Run Terraform directly from the repository root with its `-chdir` option.
 This works in PowerShell, Command Prompt, and POSIX shells without a wrapper.
 

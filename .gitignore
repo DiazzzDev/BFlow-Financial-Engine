@@ -1,6 +1,7 @@
 HELP.md
 build/
 target/
+/target
 target_test-classes/
 bin/
 !**/src/main/**/target/

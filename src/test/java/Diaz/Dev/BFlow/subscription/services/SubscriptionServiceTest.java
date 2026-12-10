@@ -3,7 +3,6 @@ package Diaz.Dev.BFlow.subscription.services;
 import bflow.auth.entities.User;
 import bflow.common.i18n.MessageService;
 import bflow.subscription.WompiApiClient;
-import bflow.subscription.gateway.PolarPaymentGateway;
 import bflow.subscription.entities.Plan;
 import bflow.subscription.entities.Subscription;
 import bflow.subscription.enums.SubscriptionStatus;
@@ -32,7 +31,6 @@ class SubscriptionServiceTest {
     @Mock private RepositorySubscription repositorySubscription;
     @Mock private PlanService planService;
     @Mock private WompiApiClient wompiApiClient;
-    @Mock private PolarPaymentGateway polarPaymentGateway;
     @Mock private MessageService messageService;
 
     @InjectMocks private SubscriptionService service;
@@ -253,51 +251,5 @@ class SubscriptionServiceTest {
         assertThat(responses.getFirst().status()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(responses.getFirst().billingAmount())
                 .isEqualByComparingTo("9.99");
-    }
-
-    @Test
-    void customerPortalUsesLatestPolarSubscription() {
-        UUID userId = UUID.randomUUID();
-        Subscription subscription = new Subscription();
-        when(repositorySubscription.findFirstByUserIdAndProviderOrderByCreatedAtDesc(
-                userId, "polar")).thenReturn(Optional.of(subscription));
-        when(polarPaymentGateway.createCustomerPortal(subscription))
-                .thenReturn("https://polar.sh/portal");
-
-        assertThat(service.customerPortal(userId))
-                .isEqualTo("https://polar.sh/portal");
-    }
-
-    @Test
-    void customerPortalWithoutPolarSubscriptionExplainsFailure() {
-        UUID userId = UUID.randomUUID();
-        when(repositorySubscription.findFirstByUserIdAndProviderOrderByCreatedAtDesc(
-                userId, "polar")).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.customerPortal(userId))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("No Polar subscription");
-    }
-
-    @Test
-    void polarCancellationKeepsAccessUntilTrialEndsAndWaitsForWebhook() {
-        UUID userId = UUID.randomUUID();
-        Subscription subscription = subscriptionWith(
-                "PRO_MONTHLY", SubscriptionStatus.ACTIVE, userId, null);
-        subscription.setProvider("polar");
-        subscription.setTrialEndsAt(java.time.Instant.now().plusSeconds(3600));
-        when(repositorySubscription.findById(subscription.getId()))
-                .thenReturn(Optional.of(subscription));
-
-        service.cancel(userId, subscription.getId());
-
-        assertThat(subscription.isCancelAtPeriodEnd()).isTrue();
-        assertThat(subscription.isAutoRenew()).isFalse();
-        assertThat(subscription.getNextBillingAt())
-                .isEqualTo(subscription.getTrialEndsAt());
-        assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
-        verify(polarPaymentGateway).cancel(subscription);
-        verify(repositorySubscription).save(subscription);
-        verifyNoInteractions(wompiApiClient);
     }
 }

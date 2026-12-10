@@ -10,6 +10,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.UUID;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 
 @Service
 @AllArgsConstructor
@@ -43,7 +46,17 @@ public class ServiceTransactionHistory {
      */
     public Page<TransactionResponse> getGlobalHistory(
             final UUID userId,
-            final TransactionSearchCriteria criteria,
+            final String query,
+            final TransactionType type,
+            final List<UUID> contributorIds,
+            final LocalDate dateFrom,
+            final LocalDate dateTo,
+            final Instant dateFromInstant,
+            final Instant dateToExclusiveInstant,
+            final UUID filterWalletId,
+            final List<UUID> categoryIds,
+            final BigDecimal minimumAmount,
+            final BigDecimal maximumAmount,
             final Pageable pageable
     ) {
         userService.validateUserActive(userId);
@@ -53,7 +66,14 @@ public class ServiceTransactionHistory {
         );
 
         return repositoryTransactionHistory.search(
-                walletIds, criteria, pageable
+                walletIds,
+                TransactionSearchCriteria.global(
+                        query, type, contributorIds, dateFrom, dateTo,
+                        dateFromInstant, dateToExclusiveInstant, filterWalletId,
+                        categoryIds, minimumAmount,
+                        maximumAmount
+                ),
+                pageable
         );
     }
 

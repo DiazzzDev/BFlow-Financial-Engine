@@ -80,13 +80,13 @@ public class ControllerTransactionHistory {
             final HttpServletRequest request
     ) {
         UUID userId = currentUserService.getCurrentUserId(authentication);
-        TransactionSearchCriteria criteria = TransactionSearchCriteria.global(
-                query, type, contributorIds, dateFrom, dateTo,
-                dateFromInstant, dateToExclusiveInstant, filterWalletId,
-                categoryIds, minimumAmount, maximumAmount
-        );
         Page<TransactionResponse> history = serviceTransactionHistory
-                .getGlobalHistory(userId, criteria, pageable);
+                .getGlobalHistory(
+                        userId, query, type, contributorIds, dateFrom, dateTo,
+                        dateFromInstant, dateToExclusiveInstant, filterWalletId,
+                        categoryIds, minimumAmount,
+                        maximumAmount, pageable
+                );
 
         return ApiResponse.success(
                 messageService.get("transactionHistory.retrieved"),

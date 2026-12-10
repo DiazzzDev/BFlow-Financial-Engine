@@ -358,7 +358,7 @@ public class ServiceWallet {
         Wallet wallet = new Wallet();
         wallet.setName(request.getName().trim());
         wallet.setDescription(request.getDescription() == null
-                ? "" : request.getDescription());
+                ? "" : request.getDescription().trim());
         wallet.setCurrency(request.getCurrency());
 
         // Set balance = initialValue with proper scale and rounding

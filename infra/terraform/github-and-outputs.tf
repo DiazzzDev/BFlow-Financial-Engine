@@ -179,12 +179,18 @@ output "deployment_variables" {
 }
 
 output "secret_arns" {
-  description = "Populate the three matching GitHub environment secrets with these ARNs."
+  description = "Populate the matching GitHub environment secrets with these ARNs."
   sensitive   = true
   value = {
     RDS_SECRET_ARN      = aws_secretsmanager_secret.database.arn
     WOMPI_SECRET_ARN    = aws_secretsmanager_secret.wompi.arn
+    POLAR_SECRET_ARN    = aws_secretsmanager_secret.polar.arn
     FIREBASE_SECRET_ARN = aws_secretsmanager_secret.firebase.arn
     GMAIL_SECRET_ARN    = aws_secretsmanager_secret.gmail.arn
   }
+}
+
+output "polar_secret_arn" {
+  description = "ARN of the Polar production secret; add it to GitHub as POLAR_SECRET_ARN."
+  value       = aws_secretsmanager_secret.polar.arn
 }

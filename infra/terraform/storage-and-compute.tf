@@ -158,7 +158,7 @@ resource "aws_db_instance" "postgres" {
 
 # Terraform owns the secret containers and IAM access, never their values.
 # Supply values through the Secrets Manager console/CLI so local Terraform state
-# cannot disclose database, Wompi, Firebase, or Cloudflare credentials.
+# cannot disclose database, Wompi, Polar, Firebase, or Cloudflare credentials.
 resource "aws_secretsmanager_secret" "database" { # nosemgrep: terraform.aws.security.aws-secretsmanager-secret-unencrypted.aws-secretsmanager-secret-unencrypted -- AWS-managed Secrets Manager key encrypts this secret at rest; a customer-managed key is intentionally omitted to avoid extra key-management cost.
   name                    = "${var.project_name}/database"
   recovery_window_in_days = 7
@@ -170,6 +170,15 @@ resource "aws_secretsmanager_secret" "database" { # nosemgrep: terraform.aws.sec
 
 resource "aws_secretsmanager_secret" "wompi" { # nosemgrep: terraform.aws.security.aws-secretsmanager-secret-unencrypted.aws-secretsmanager-secret-unencrypted -- AWS-managed Secrets Manager key encrypts this secret at rest; a customer-managed key is intentionally omitted to avoid extra key-management cost.
   name                    = "${var.project_name}/wompi"
+  recovery_window_in_days = 7
+
+  lifecycle {
+    ignore_changes = [description, force_overwrite_replica_secret, recovery_window_in_days, tags]
+  }
+}
+
+resource "aws_secretsmanager_secret" "polar" { # nosemgrep: terraform.aws.security.aws-secretsmanager-secret-unencrypted.aws-secretsmanager-secret-unencrypted -- AWS-managed Secrets Manager key encrypts this secret at rest; a customer-managed key is intentionally omitted to avoid extra key-management cost.
+  name                    = "${var.project_name}/polar"
   recovery_window_in_days = 7
 
   lifecycle {
