@@ -37,7 +37,9 @@ public class SecurityConfig {
     private static final Set<String> CSRF_EXEMPT_PATHS = Set.of(
             "/api/v1/webhooks/wompi",
             "/api/v1/webhooks/polar",
-            "/webhooks/polar"
+            "/webhooks/polar",
+            "/api/v1/auth/session/restore",
+            "/api/v1/auth/session/logout"
     );
 
     /** Filter responsible for applying request rate limiting. */
@@ -104,6 +106,8 @@ public class SecurityConfig {
                                 "/actuator/metrics/**"
                         ).permitAll()
                         .requestMatchers("/api/v1/legal/**").permitAll()
+                        .requestMatchers("/api/v1/auth/session/restore",
+                                "/api/v1/auth/session/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/plans/**").permitAll()
                         .requestMatchers("/api/v1/webhooks/wompi").permitAll()
                         .requestMatchers("/api/v1/webhooks/polar").permitAll()

@@ -80,6 +80,11 @@ app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   security:
     auth-error-log-throttle-seconds: ${AUTH_ERROR_LOG_THROTTLE_SECONDS:60}
+  auth:
+    cognito-client-id: ${COGNITO_WEB_CLIENT_ID:ijaq5ej2a05pjerccifrrscaa}
+    refresh-token-validity: ${COGNITO_WEB_REFRESH_TOKEN_VALIDITY:5d}
+    cookies-secure: ${AUTH_SESSION_COOKIES_SECURE:true}
+    allowed-origins: ${AUTH_SESSION_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,https://bflow-2why.onrender.com,https://www.bflow-studio.com}
   storage:
     allowed-content-types: ${STORAGE_ALLOWED_CONTENT_TYPES:image/jpeg,image/png,application/pdf}
     presign-duration-minutes: ${STORAGE_PRESIGN_DURATION_MINUTES:15}
