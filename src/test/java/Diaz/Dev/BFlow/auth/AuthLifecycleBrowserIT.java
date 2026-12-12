@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -45,6 +46,9 @@ class AuthLifecycleBrowserIT {
     @Value("${local.server.port}")
     private int port;
 
+    @Value("${app.auth.cognito-client-id}")
+    private String cognitoClientId;
+
     @Autowired private RepositoryUser users;
     @Autowired private RepositoryWalletUser walletUsers;
     @Autowired private RepositorySubscription subscriptions;
@@ -52,6 +56,10 @@ class AuthLifecycleBrowserIT {
     /** JWT decoder used by Spring Security and the ID-token validator. */
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    @Qualifier("cognitoIdTokenDecoder")
+    private JwtDecoder cognitoIdTokenDecoder;
 
     private final Map<String, Jwt> cognitoTokens = new ConcurrentHashMap<>();
 
@@ -88,6 +96,8 @@ class AuthLifecycleBrowserIT {
                 mismatchedEmail, "Wrong subject"));
 
         when(jwtDecoder.decode(anyString())).thenAnswer(invocation ->
+                cognitoTokens.get(invocation.getArgument(0)));
+        when(cognitoIdTokenDecoder.decode(anyString())).thenAnswer(invocation ->
                 cognitoTokens.get(invocation.getArgument(0)));
     }
 
@@ -162,6 +172,8 @@ class AuthLifecycleBrowserIT {
                 .claim("email", tokenEmail)
                 .claim("email_verified", true)
                 .claim("name", name)
+                .claim("token_use", "id")
+                .claim("aud", cognitoClientId)
                 .build();
     }
 }

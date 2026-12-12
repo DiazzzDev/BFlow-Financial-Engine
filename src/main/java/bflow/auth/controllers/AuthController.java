@@ -41,6 +41,7 @@ import org.springframework.security.core.Authentication;
 @RequiredArgsConstructor
 @Slf4j
 public class AuthController {
+    private static final String NO_STORE = "no-store";
 
     /**
      * Service responsible for synchronizing Cognito users.
@@ -94,7 +95,7 @@ public class AuthController {
     public SessionTokensResponse establishSession(@AuthenticationPrincipal Jwt accessJwt,
                                  @Valid @RequestBody SessionEstablishRequest request,
                                  HttpServletResponse response) {
-        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        response.setHeader(HttpHeaders.CACHE_CONTROL, NO_STORE);
         return cognitoSessionService.establish(accessJwt, request.idToken(),
                 request.refreshToken(), response);
     }
@@ -107,7 +108,7 @@ public class AuthController {
             @CookieValue(name = "bflow_id", required = false) String idToken,
             HttpServletRequest request, HttpServletResponse response) {
         requireTrustedBrowserOrigin(request);
-        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        response.setHeader(HttpHeaders.CACHE_CONTROL, NO_STORE);
         return cognitoSessionService.restore(refreshToken, accessToken, idToken,
                 response);
     }
@@ -118,7 +119,7 @@ public class AuthController {
             @CookieValue(name = "bflow_refresh", required = false) String refreshToken,
             HttpServletRequest request, HttpServletResponse response) {
         requireTrustedBrowserOrigin(request);
-        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        response.setHeader(HttpHeaders.CACHE_CONTROL, NO_STORE);
         cognitoSessionService.revokeAndClear(refreshToken, response);
         response.setStatus(HttpStatus.NO_CONTENT.value());
     }

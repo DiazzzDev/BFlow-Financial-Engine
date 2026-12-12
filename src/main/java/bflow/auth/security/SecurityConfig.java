@@ -32,6 +32,7 @@ import java.util.Set;
 @EnableWebSecurity
 @RequiredArgsConstructor
 @EnableMethodSecurity
+@SuppressWarnings("java:S4502") // All non-bearer exemptions are signed webhooks or exact-Origin-checked session endpoints.
 public class SecurityConfig {
     private static final String BEARER_PREFIX = "Bearer ";
     private static final Set<String> CSRF_EXEMPT_PATHS = Set.of(

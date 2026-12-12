@@ -23,8 +23,7 @@ import java.time.Duration;
 @Service
 @RequiredArgsConstructor
 public class CognitoSessionService {
-    public static final String SESSION_PATH = "/api/v1/auth/session";
-    public static final String RESTORE_PATH = SESSION_PATH + "/restore";
+    private static final String RESTORE_SUFFIX = "/restore";
     private static final String REFRESH_COOKIE = "bflow_refresh";
     private static final String ACCESS_COOKIE = "bflow_access";
     private static final String ID_COOKIE = "bflow_id";
@@ -32,6 +31,9 @@ public class CognitoSessionService {
     private final CognitoIdentityProviderClient cognito;
     private final CognitoIdTokenValidator idTokenValidator;
     private final JwtDecoder jwtDecoder;
+
+    @Value("${app.auth.session-cookie-path:/api/v1/auth/session}")
+    private String sessionCookiePath;
 
     @Value("${app.auth.cognito-client-id}")
     private String clientId;
@@ -79,7 +81,7 @@ public class CognitoSessionService {
         String sessionRefreshToken = result.refreshToken() == null
                 ? refreshToken : result.refreshToken();
         writeCookie(response, REFRESH_COOKIE, sessionRefreshToken,
-                SESSION_PATH, refreshValidity);
+                sessionCookiePath, refreshValidity);
         writeTokenCookies(response, result.accessToken(), result.idToken(),
                 renewedAccess.getExpiresAt());
         return new SessionTokensResponse(result.accessToken(), result.idToken());
@@ -93,18 +95,9 @@ public class CognitoSessionService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                     "No active session.");
         }
-        if (accessToken != null && idToken != null) {
-            try {
-                Jwt access = jwtDecoder.decode(accessToken);
-                Jwt id = idTokenValidator.validate(idToken);
-                if (access.getSubject().equals(id.getSubject())
-                        && access.getExpiresAt() != null
-                        && access.getExpiresAt().isAfter(java.time.Instant.now().plusSeconds(30))) {
-                    return new SessionTokensResponse(accessToken, idToken);
-                }
-            } catch (RuntimeException ignored) {
-                // Expired or invalid short-lived cookies: renew using Cognito below.
-            }
+        SessionTokensResponse existing = restoreExistingTokens(accessToken, idToken);
+        if (existing != null) {
+            return existing;
         }
 
         try {
@@ -143,6 +136,26 @@ public class CognitoSessionService {
         }
     }
 
+    private SessionTokensResponse restoreExistingTokens(String accessToken,
+                                                        String idToken) {
+        if (accessToken == null || idToken == null) return null;
+        try {
+            Jwt access = jwtDecoder.decode(accessToken);
+            Jwt id = idTokenValidator.validate(idToken);
+            boolean sameUser = access.getSubject().equals(id.getSubject());
+            boolean stillValid = access.getExpiresAt() != null
+                    && access.getExpiresAt().isAfter(java.time.Instant.now().plusSeconds(30));
+            return sameUser && stillValid
+                    ? new SessionTokensResponse(accessToken, idToken) : null;
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private String restoreCookiePath() {
+        return sessionCookiePath + RESTORE_SUFFIX;
+    }
+
     public void revokeAndClear(String refreshToken, HttpServletResponse response) {
         try {
             if (refreshToken != null && !refreshToken.isBlank()) {
@@ -161,14 +174,14 @@ public class CognitoSessionService {
         Duration maxAge = expiresAt == null ? Duration.ofMinutes(5)
                 : Duration.between(java.time.Instant.now(), expiresAt).minusSeconds(5);
         if (maxAge.isNegative() || maxAge.isZero()) maxAge = Duration.ofSeconds(1);
-        writeCookie(response, ACCESS_COOKIE, access, RESTORE_PATH, maxAge);
-        writeCookie(response, ID_COOKIE, id, RESTORE_PATH, maxAge);
+        writeCookie(response, ACCESS_COOKIE, access, restoreCookiePath(), maxAge);
+        writeCookie(response, ID_COOKIE, id, restoreCookiePath(), maxAge);
     }
 
     private void clearCookies(HttpServletResponse response) {
-        writeCookie(response, REFRESH_COOKIE, "", SESSION_PATH, Duration.ZERO);
-        writeCookie(response, ACCESS_COOKIE, "", RESTORE_PATH, Duration.ZERO);
-        writeCookie(response, ID_COOKIE, "", RESTORE_PATH, Duration.ZERO);
+        writeCookie(response, REFRESH_COOKIE, "", sessionCookiePath, Duration.ZERO);
+        writeCookie(response, ACCESS_COOKIE, "", restoreCookiePath(), Duration.ZERO);
+        writeCookie(response, ID_COOKIE, "", restoreCookiePath(), Duration.ZERO);
     }
 
     private void writeCookie(HttpServletResponse response, String name,
