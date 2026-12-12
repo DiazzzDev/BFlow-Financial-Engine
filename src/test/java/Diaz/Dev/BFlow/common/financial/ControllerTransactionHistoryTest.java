@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,8 +51,7 @@ class ControllerTransactionHistoryTest {
         TransactionSearchCriteria criteria = TransactionSearchCriteria.global(
                 "coffee", null, null, null, null, null, null,
                 null, null, null, null);
-        when(historyService.getGlobalHistory(eq(userId), eq(criteria),
-                eq(pageable)))
+        when(historyService.getGlobalHistory(userId, criteria, pageable))
                 .thenReturn(page);
 
         var response = controller.getGlobalHistory(authentication,
@@ -61,8 +59,7 @@ class ControllerTransactionHistoryTest {
                 null, null, pageable, request);
 
         assertNotNull(response);
-        verify(historyService).getGlobalHistory(eq(userId), eq(criteria),
-                eq(pageable));
+        verify(historyService).getGlobalHistory(userId, criteria, pageable);
     }
 
     @Test
@@ -74,8 +71,8 @@ class ControllerTransactionHistoryTest {
         when(currentUserService.getCurrentUserId(authentication)).thenReturn(userId);
         when(messageService.get("transactionHistory.wallet.retrieved"))
                 .thenReturn("Wallet history loaded");
-        when(historyService.getWalletHistory(eq(walletId), eq(userId),
-                eq("rent"), eq(null), eq(null), eq(pageable)))
+        when(historyService.getWalletHistory(walletId, userId,
+                "rent", null, null, pageable))
                 .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
         var response = controller.getWalletHistory(walletId, authentication,

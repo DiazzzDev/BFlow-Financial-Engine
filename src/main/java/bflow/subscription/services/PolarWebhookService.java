@@ -204,14 +204,34 @@ public class PolarWebhookService {
         if ("order.paid".equals(type)) {
             return;
         }
-        if ("order.refunded".equals(type) || "refund.created".equals(type)
-                || "subscription.revoked".equals(type)) {
-            subscription.setStatus(SubscriptionStatus.CANCELED);
-            subscription.setEndsAt(eventAt);
-            subscription.setAutoRenew(false);
-            subscription.setProviderEventAt(eventAt);
+        if (isRevocationEvent(type)) {
+            revoke(subscription, eventAt);
             return;
         }
+        applyProviderState(subscription, data, eventAt);
+        applySubscriptionStatus(subscription, data, type, eventAt);
+    }
+
+    private boolean isRevocationEvent(final String type) {
+        return "order.refunded".equals(type) || "refund.created".equals(type)
+                || "subscription.revoked".equals(type);
+    }
+
+    private void revoke(
+            final Subscription subscription,
+            final Instant eventAt
+    ) {
+        subscription.setStatus(SubscriptionStatus.CANCELED);
+        subscription.setEndsAt(eventAt);
+        subscription.setAutoRenew(false);
+        subscription.setProviderEventAt(eventAt);
+    }
+
+    private void applyProviderState(
+            final Subscription subscription,
+            final JsonNode data,
+            final Instant eventAt
+    ) {
         subscription.setProvider("polar");
         subscription.setProviderSubscriptionId(text(data, "id",
                 subscription.getProviderSubscriptionId()));
@@ -231,7 +251,14 @@ public class PolarWebhookService {
         subscription.setCancelAtPeriodEnd(data.path("cancel_at_period_end")
                 .asBoolean(subscription.isCancelAtPeriodEnd()));
         subscription.setProviderEventAt(eventAt);
+    }
 
+    private void applySubscriptionStatus(
+            final Subscription subscription,
+            final JsonNode data,
+            final String type,
+            final Instant eventAt
+    ) {
         String status = data.path(STATUS_FIELD).asText();
         if ("subscription.past_due".equals(type) || "past_due".equals(status)
                 || "unpaid".equals(status)) {
@@ -239,16 +266,7 @@ public class PolarWebhookService {
             return;
         }
         if ("subscription.canceled".equals(type) || "canceled".equals(status)) {
-            subscription.setCanceledAt(eventAt);
-            subscription.setAutoRenew(false);
-            Instant endsAt = instant(data.path("ends_at"),
-                    subscription.getCurrentPeriodEnd());
-            subscription.setEndsAt(endsAt);
-            if (endsAt != null && endsAt.isAfter(Instant.now())) {
-                subscription.setStatus(SubscriptionStatus.ACTIVE);
-            } else {
-                subscription.setStatus(SubscriptionStatus.CANCELED);
-            }
+            cancelAtPeriodEndOrNow(subscription, data, eventAt);
             return;
         }
         if ("incomplete_expired".equals(status)) {
@@ -272,6 +290,23 @@ public class PolarWebhookService {
                 || TRIALING_STATUS.equals(status)) {
             subscription.setStatus(SubscriptionStatus.ACTIVE);
             subscription.setAutoRenew(!subscription.isCancelAtPeriodEnd());
+        }
+    }
+
+    private void cancelAtPeriodEndOrNow(
+            final Subscription subscription,
+            final JsonNode data,
+            final Instant eventAt
+    ) {
+        subscription.setCanceledAt(eventAt);
+        subscription.setAutoRenew(false);
+        Instant endsAt = instant(data.path("ends_at"),
+                subscription.getCurrentPeriodEnd());
+        subscription.setEndsAt(endsAt);
+        if (endsAt != null && endsAt.isAfter(Instant.now())) {
+            subscription.setStatus(SubscriptionStatus.ACTIVE);
+        } else {
+            subscription.setStatus(SubscriptionStatus.CANCELED);
         }
     }
 
