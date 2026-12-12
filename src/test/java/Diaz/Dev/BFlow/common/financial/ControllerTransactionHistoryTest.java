@@ -18,9 +18,10 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ControllerTransactionHistoryTest {
@@ -48,7 +49,9 @@ class ControllerTransactionHistoryTest {
         when(currentUserService.getCurrentUserId(authentication)).thenReturn(userId);
         when(messageService.get("transactionHistory.retrieved"))
                 .thenReturn("History loaded");
-        when(historyService.getGlobalHistory(eq(userId), any(), eq(pageable)))
+        when(historyService.getGlobalHistory(eq(userId), eq("coffee"),
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), isNull(), isNull(), eq(pageable)))
                 .thenReturn(page);
 
         var response = controller.getGlobalHistory(authentication,
@@ -56,6 +59,9 @@ class ControllerTransactionHistoryTest {
                 null, null, pageable, request);
 
         assertNotNull(response);
+        verify(historyService).getGlobalHistory(eq(userId), eq("coffee"),
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), isNull(), isNull(), eq(pageable));
     }
 
     @Test
