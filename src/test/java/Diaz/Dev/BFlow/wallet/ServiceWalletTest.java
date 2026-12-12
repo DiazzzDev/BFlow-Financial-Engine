@@ -185,7 +185,7 @@ class ServiceWalletTest {
 
         assertEquals(walletId, response.getId());
         assertEquals("Emergency fund", response.getName());
-        assertEquals("  Savings reserve  ", response.getDescription());
+        assertEquals("Savings reserve", response.getDescription());
         assertEquals(new BigDecimal("12.35"), response.getBalance());
         ArgumentCaptor<Wallet> savedWallet = ArgumentCaptor.forClass(Wallet.class);
         verify(repositoryWallet).saveAndFlush(savedWallet.capture());
@@ -213,8 +213,8 @@ class ServiceWalletTest {
         when(repositoryIncome.countByWalletId(walletId)).thenReturn(0L);
         when(repositoryTransfers.countByWallet(walletId)).thenReturn(0L);
         when(repositoryRecurringTransaction
-                .findByWalletIdAndActiveTrueOrderByNextExecutionDateAsc(
-                        any(), any())).thenReturn(java.util.List.of());
+                .findByWalletIdAndActiveTrueAndNextExecutionDateGreaterThanEqualOrderByNextExecutionDateAsc(
+                        any(), any(), any())).thenReturn(java.util.List.of());
 
         bflow.wallet.DTO.WalletInfoResponse response =
                 serviceWallet.getWalletInfo(walletId, userId);
@@ -248,8 +248,8 @@ class ServiceWalletTest {
         when(repositoryIncome.countByWalletId(walletId)).thenReturn(3L);
         when(repositoryTransfers.countByWallet(walletId)).thenReturn(4L);
         when(repositoryRecurringTransaction
-                .findByWalletIdAndActiveTrueOrderByNextExecutionDateAsc(
-                        any(), any())).thenReturn(java.util.List.of());
+                .findByWalletIdAndActiveTrueAndNextExecutionDateGreaterThanEqualOrderByNextExecutionDateAsc(
+                        any(), any(), any())).thenReturn(java.util.List.of());
 
         bflow.wallet.DTO.WalletInfoResponse response =
                 serviceWallet.getWalletInfo(walletId, userId);
