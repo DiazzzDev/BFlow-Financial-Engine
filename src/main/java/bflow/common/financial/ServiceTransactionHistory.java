@@ -10,9 +10,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.UUID;
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.LocalDate;
 
 @Service
 @AllArgsConstructor
@@ -38,25 +35,13 @@ public class ServiceTransactionHistory {
      * belongs to.
      *
      * @param userId authenticated user identifier.
-     * @param query optional search text.
-     * @param type optional transaction type filter.
-     * @param contributorIds optional contributor id filter.
+     * @param criteria filters for the global transaction history.
      * @param pageable pagination information.
      * @return paginated transaction history.
      */
     public Page<TransactionResponse> getGlobalHistory(
             final UUID userId,
-            final String query,
-            final TransactionType type,
-            final List<UUID> contributorIds,
-            final LocalDate dateFrom,
-            final LocalDate dateTo,
-            final Instant dateFromInstant,
-            final Instant dateToExclusiveInstant,
-            final UUID filterWalletId,
-            final List<UUID> categoryIds,
-            final BigDecimal minimumAmount,
-            final BigDecimal maximumAmount,
+            final TransactionSearchCriteria criteria,
             final Pageable pageable
     ) {
         userService.validateUserActive(userId);
@@ -67,12 +52,7 @@ public class ServiceTransactionHistory {
 
         return repositoryTransactionHistory.search(
                 walletIds,
-                TransactionSearchCriteria.global(
-                        query, type, contributorIds, dateFrom, dateTo,
-                        dateFromInstant, dateToExclusiveInstant, filterWalletId,
-                        categoryIds, minimumAmount,
-                        maximumAmount
-                ),
+                criteria,
                 pageable
         );
     }

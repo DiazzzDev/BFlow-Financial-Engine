@@ -8,19 +8,22 @@ import bflow.common.idempotency.filter.IdempotencyFilter;
 import bflow.common.idempotency.service.IdempotencyService;
 import bflow.rate_limit.filter.RateLimitFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import java.util.Set;
 
 /**
  * Main security configuration for the application.
@@ -30,6 +33,13 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @RequiredArgsConstructor
 @EnableMethodSecurity
 public class SecurityConfig {
+    private static final String BEARER_PREFIX = "Bearer ";
+    private static final Set<String> CSRF_EXEMPT_PATHS = Set.of(
+            "/api/v1/webhooks/wompi",
+            "/api/v1/webhooks/polar",
+            "/webhooks/polar"
+    );
+
     /** Filter responsible for applying request rate limiting. */
     private final RateLimitFilter rateLimitFilter;
 
@@ -70,18 +80,9 @@ public class SecurityConfig {
         );
 
         return http
-                /*
-                 * CSRF protection is intentionally disabled.
-                 *
-                 * This application is a stateless REST API authenticated
-                 * exclusively through OAuth2 JWT Bearer tokens issued
-                 * by AWS Cognito.
-                 *
-                 * Since authentication does not rely on cookies or
-                 * HTTP sessions,
-                 * CSRF attacks are not applicable.
-                 */
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf.ignoringRequestMatchers(
+                        SecurityConfig::isCsrfExempt
+                ))
                 .cors(Customizer.withDefaults())
                 .sessionManagement(sess ->
                         sess.sessionCreationPolicy(
@@ -129,5 +130,17 @@ public class SecurityConfig {
                         BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(auditFilter, IdempotencyFilter.class)
                 .build();
+    }
+
+    /** Exempts explicit Bearer credentials and signed provider webhooks. */
+    static boolean isCsrfExempt(final HttpServletRequest request) {
+        String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
+        boolean usesBearerToken = authorization != null
+                && authorization.length() > BEARER_PREFIX.length()
+                && authorization.regionMatches(
+                        true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length()
+                );
+        return usesBearerToken
+                || CSRF_EXEMPT_PATHS.contains(request.getServletPath());
     }
 }

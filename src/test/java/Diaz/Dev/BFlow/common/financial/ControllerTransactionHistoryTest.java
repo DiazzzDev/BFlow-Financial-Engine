@@ -4,6 +4,7 @@ import bflow.auth.services.CurrentUserService;
 import bflow.common.financial.ControllerTransactionHistory;
 import bflow.common.financial.ServiceTransactionHistory;
 import bflow.common.financial.TransactionResponse;
+import bflow.common.financial.TransactionSearchCriteria;
 import bflow.common.i18n.MessageService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,7 +20,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,9 +49,11 @@ class ControllerTransactionHistoryTest {
         when(currentUserService.getCurrentUserId(authentication)).thenReturn(userId);
         when(messageService.get("transactionHistory.retrieved"))
                 .thenReturn("History loaded");
-        when(historyService.getGlobalHistory(eq(userId), eq("coffee"),
-                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), isNull(), eq(pageable)))
+        TransactionSearchCriteria criteria = TransactionSearchCriteria.global(
+                "coffee", null, null, null, null, null, null,
+                null, null, null, null);
+        when(historyService.getGlobalHistory(eq(userId), eq(criteria),
+                eq(pageable)))
                 .thenReturn(page);
 
         var response = controller.getGlobalHistory(authentication,
@@ -59,9 +61,8 @@ class ControllerTransactionHistoryTest {
                 null, null, pageable, request);
 
         assertNotNull(response);
-        verify(historyService).getGlobalHistory(eq(userId), eq("coffee"),
-                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), isNull(), eq(pageable));
+        verify(historyService).getGlobalHistory(eq(userId), eq(criteria),
+                eq(pageable));
     }
 
     @Test

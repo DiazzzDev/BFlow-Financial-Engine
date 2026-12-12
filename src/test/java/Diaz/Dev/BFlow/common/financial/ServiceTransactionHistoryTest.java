@@ -54,8 +54,7 @@ class ServiceTransactionHistoryTest {
                 "coffee", TransactionType.EXPENSE, null, null, null, null,
                 null, null, null, null, null);
 
-        service.getGlobalHistory(userId, "coffee", TransactionType.EXPENSE,
-                null, null, null, null, null, null, null, null, null, pageable);
+        service.getGlobalHistory(userId, criteria, pageable);
 
         verify(userService).validateUserActive(userId);
         verify(historyRepository).search(List.of(walletId), criteria, pageable);

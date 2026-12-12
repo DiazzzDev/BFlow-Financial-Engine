@@ -28,6 +28,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PolarWebhookService {
     private static final long MAX_SIGNATURE_AGE_SECONDS = 300;
+    private static final String STATUS_FIELD = "status";
+    private static final String TRIALING_STATUS = "trialing";
     private final ObjectMapper objectMapper;
     private final RepositoryProcessedPaymentEvent eventRepository;
     private final RepositorySubscription subscriptionRepository;
@@ -41,47 +43,101 @@ public class PolarWebhookService {
                         final String timestamp, final String signature) {
         verify(rawBody, eventId, timestamp, signature);
         JsonNode payload = parse(rawBody);
-        String type = payload.path("type").asText();
-        if (type.isBlank()) {
-            throw new IllegalArgumentException("Polar webhook type is required");
-        }
-        if (eventRepository.recordIfNew(eventId, type) == 0) {
-            log.info("Polar webhook duplicate discarded: eventId={}, type={}",
-                    eventId, type);
+        String type = eventType(payload);
+        if (!recordEventIfNew(eventId, type)) {
             return;
         }
 
         JsonNode data = payload.path("data");
-        User user = resolveUser(data);
-        if (user == null) {
-            // Roll the idempotency record back so Polar can retry after the
-            // corresponding checkout/user state becomes available.
-            throw new IllegalStateException("Polar webhook user could not be resolved");
-        }
-        Subscription subscription = resolveSubscription(data, user);
-        if (subscription == null) {
-            // Do not acknowledge and permanently deduplicate an event that
-            // arrived before its checkout was persisted.
-            throw new IllegalStateException("Polar webhook subscription could not be resolved");
-        }
+        User user = requireUser(data);
+        Subscription subscription = requireSubscription(data, user);
         Instant eventAt = instant(data.path("modified_at"),
                 instant(payload.path("timestamp"), Instant.now()));
-        if (subscription.getProviderEventAt() != null
-                && subscription.getProviderEventAt().isAfter(eventAt)) {
-            log.info("Polar webhook out of order discarded: eventId={}, type={}, "
-                    + "userId={}", eventId, type, user.getId());
+        if (isOutOfOrder(subscription, eventAt, eventId, type, user)) {
             return;
         }
-        if (!"FREE".equalsIgnoreCase(subscription.getPlan().getCode())
-                && ("subscription.active".equals(type)
-                || "active".equals(data.path("status").asText())
-                || "trialing".equals(data.path("status").asText()))) {
+        if (shouldDeactivateFreeSubscription(subscription, data, type)) {
             deactivateFreeSubscription(user, subscription, eventAt);
         }
         apply(subscription, data, type, eventAt);
         subscriptionRepository.save(subscription);
         log.info("Polar webhook applied: eventId={}, type={}, userId={}",
                 eventId, type, user.getId());
+    }
+
+    private String eventType(final JsonNode payload) {
+        String type = payload.path("type").asText();
+        if (type.isBlank()) {
+            throw new IllegalArgumentException("Polar webhook type is required");
+        }
+        return type;
+    }
+
+    private boolean recordEventIfNew(final String eventId, final String type) {
+        if (eventRepository.recordIfNew(eventId, type) == 0) {
+            log.info("Polar webhook duplicate discarded: eventId={}, type={}",
+                    eventId, type);
+            return false;
+        }
+        return true;
+    }
+
+    private User requireUser(final JsonNode data) {
+        User user = resolveUser(data);
+        if (user == null) {
+            throw new IllegalStateException(
+                    "Polar webhook user could not be resolved"
+            );
+        }
+        return user;
+    }
+
+    private Subscription requireSubscription(
+            final JsonNode data,
+            final User user
+    ) {
+        Subscription subscription = resolveSubscription(data, user);
+        if (subscription == null) {
+            throw new IllegalStateException(
+                    "Polar webhook subscription could not be resolved"
+            );
+        }
+        return subscription;
+    }
+
+    private boolean isOutOfOrder(
+            final Subscription subscription,
+            final Instant eventAt,
+            final String eventId,
+            final String type,
+            final User user
+    ) {
+        if (subscription.getProviderEventAt() == null
+                || !subscription.getProviderEventAt().isAfter(eventAt)) {
+            return false;
+        }
+        log.info("Polar webhook out of order discarded: eventId={}, type={}, "
+                + "userId={}", eventId, type, user.getId());
+        return true;
+    }
+
+    private boolean shouldDeactivateFreeSubscription(
+            final Subscription subscription,
+            final JsonNode data,
+            final String type
+    ) {
+        return !"FREE".equalsIgnoreCase(subscription.getPlan().getCode())
+                && isActivationEvent(type, data);
+    }
+
+    private boolean isActivationEvent(
+            final String type,
+            final JsonNode data
+    ) {
+        String status = data.path(STATUS_FIELD).asText();
+        return "subscription.active".equals(type)
+                || "active".equals(status)
+                || TRIALING_STATUS.equals(status);
     }
 
     /** Free bootstrap plans must be replaced before a paid trial becomes active. */
@@ -169,14 +225,14 @@ public class PolarWebhookService {
                 subscription.getCurrentPeriodEnd());
         subscription.setTrialEndsAt(trialEndsAt);
         subscription.setCurrentPeriodEnd(currentPeriodEnd);
-        subscription.setNextBillingAt("trialing".equals(
-                data.path("status").asText()) && trialEndsAt != null
+        subscription.setNextBillingAt(TRIALING_STATUS.equals(
+                data.path(STATUS_FIELD).asText()) && trialEndsAt != null
                 ? trialEndsAt : currentPeriodEnd);
         subscription.setCancelAtPeriodEnd(data.path("cancel_at_period_end")
                 .asBoolean(subscription.isCancelAtPeriodEnd()));
         subscription.setProviderEventAt(eventAt);
 
-        String status = data.path("status").asText();
+        String status = data.path(STATUS_FIELD).asText();
         if ("subscription.past_due".equals(type) || "past_due".equals(status)
                 || "unpaid".equals(status)) {
             subscription.setStatus(SubscriptionStatus.PAST_DUE);
@@ -213,7 +269,7 @@ public class PolarWebhookService {
             return;
         }
         if ("subscription.active".equals(type) || "active".equals(status)
-                || "trialing".equals(status)) {
+                || TRIALING_STATUS.equals(status)) {
             subscription.setStatus(SubscriptionStatus.ACTIVE);
             subscription.setAutoRenew(!subscription.isCancelAtPeriodEnd());
         }
