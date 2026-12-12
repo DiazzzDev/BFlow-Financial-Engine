@@ -119,7 +119,7 @@ public class CognitoSessionService {
             }
             if (result.refreshToken() != null) {
                 writeCookie(response, REFRESH_COOKIE, result.refreshToken(),
-                        SESSION_PATH, refreshValidity);
+                        sessionCookiePath, refreshValidity);
             }
             writeTokenCookies(response, result.accessToken(), result.idToken(),
                     access.getExpiresAt());
