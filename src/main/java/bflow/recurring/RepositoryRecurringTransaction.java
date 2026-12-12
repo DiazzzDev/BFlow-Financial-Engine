@@ -10,6 +10,7 @@ import jakarta.persistence.LockModeType;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 
@@ -74,6 +75,12 @@ public interface RepositoryRecurringTransaction
     List<RecurringTransaction>
     findByWalletIdAndActiveTrueOrderByNextExecutionDateAsc(
             UUID walletId, Pageable pageable
+    );
+
+    /** Active wallet recurrences scheduled for today or later, nearest first. */
+    List<RecurringTransaction>
+    findByWalletIdAndActiveTrueAndNextExecutionDateGreaterThanEqualOrderByNextExecutionDateAsc(
+            UUID walletId, LocalDate today, Pageable pageable
     );
 
     /**

@@ -27,6 +27,12 @@ public class WalletInfoResponse {
      */
     private final String highestExpense;
 
+    /** Amount of the highest single expense in this wallet. */
+    private final BigDecimal highestExpenseAmount;
+
+    /** Expenses recorded in the current calendar month. */
+    private final BigDecimal expensesThisMonth;
+
     /** Total count of incomes + expenses + transfers in this wallet. */
     private final long transactions;
 
@@ -35,4 +41,16 @@ public class WalletInfoResponse {
 
     /** Top 3 upcoming active recurring transactions, nearest first. */
     private final List<UpcomingTransactionResponse> upcoming;
+
+    /** Backward-compatible constructor for callers using the original summary shape. */
+    public WalletInfoResponse(
+            final Instant lastActivity,
+            final String highestExpense,
+            final long transactions,
+            final BigDecimal initialValue,
+            final List<UpcomingTransactionResponse> upcoming
+    ) {
+        this(lastActivity, highestExpense, null, BigDecimal.ZERO,
+                transactions, initialValue, upcoming);
+    }
 }
