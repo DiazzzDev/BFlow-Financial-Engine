@@ -76,6 +76,12 @@ public interface RepositoryRecurringTransaction
             UUID walletId, Pageable pageable
     );
 
+    /** Active wallet recurrences scheduled for today or later, nearest first. */
+    List<RecurringTransaction>
+    findByWalletIdAndActiveTrueAndNextExecutionDateGreaterThanEqualOrderByNextExecutionDateAsc(
+            UUID walletId, LocalDate today, Pageable pageable
+    );
+
     /**
      * Checks whether a wallet has any recurring transaction defined,
      * active or not.

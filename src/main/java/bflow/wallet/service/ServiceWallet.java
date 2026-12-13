@@ -10,6 +10,7 @@ import bflow.income.RepositoryIncome;
 import bflow.income.entity.Income;
 import bflow.common.financial.TransactionMapper;
 import bflow.common.i18n.MessageService;
+import bflow.common.config.TimeConfiguration;
 import bflow.recurring.RepositoryRecurringTransaction;
 import bflow.recurring.mapper.RecurringMapper;
 import bflow.subscription.FeatureCodes;
@@ -43,6 +44,8 @@ import org.springframework.data.domain.Pageable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -178,10 +181,26 @@ public class ServiceWallet {
                 .orElse(null);
 
         // Highest single expense by amount
-        String highestExpense = repositoryExpense
+        Expense highestExpenseRecord = repositoryExpense
                 .findTopByWalletIdOrderByAmountDesc(walletId)
-                .map(Expense::getTitle)
                 .orElse(null);
+        String highestExpense = highestExpenseRecord == null
+                ? null : highestExpenseRecord.getTitle();
+        BigDecimal highestExpenseAmount = highestExpenseRecord == null
+                ? null : highestExpenseRecord.getAmount();
+
+        YearMonth currentMonth = YearMonth.now(
+                TimeConfiguration.BUSINESS_ZONE
+        );
+        BigDecimal expensesThisMonth = repositoryExpense
+                .sumExpensesByWalletAndDateRange(
+                        walletId,
+                        currentMonth.atDay(1),
+                        currentMonth.atEndOfMonth()
+                );
+        if (expensesThisMonth == null) {
+            expensesThisMonth = BigDecimal.ZERO;
+        }
 
         // Total transaction count (incomes + expenses + transfers)
         long transactions = repositoryExpense.countByWalletId(walletId)
@@ -191,8 +210,11 @@ public class ServiceWallet {
         // Top 3 upcoming active recurring transactions
         List<UpcomingTransactionResponse> upcoming =
                 repositoryRecurringTransaction
-                        .findByWalletIdAndActiveTrueOrderByNextExecutionDateAsc(
-                        walletId, PageRequest.of(0, UPCOMING_LIMIT)
+                        .findByWalletIdAndActiveTrueAndNextExecutionDateGreaterThanEqualOrderByNextExecutionDateAsc(
+                        walletId, LocalDate.now(
+                                TimeConfiguration.BUSINESS_ZONE
+                        ),
+                        PageRequest.of(0, UPCOMING_LIMIT)
                 )
                 .stream()
                         .map(RECURRING_MAPPER::toUpcomingResponse)
@@ -201,6 +223,8 @@ public class ServiceWallet {
         return new WalletInfoResponse(
                 lastActivity,
                 highestExpense,
+                highestExpenseAmount,
+                expensesThisMonth,
                 transactions,
                 wallet.getInitialValue(),
                 upcoming
@@ -358,7 +382,7 @@ public class ServiceWallet {
         Wallet wallet = new Wallet();
         wallet.setName(request.getName().trim());
         wallet.setDescription(request.getDescription() == null
-                ? "" : request.getDescription());
+                ? "" : request.getDescription().trim());
         wallet.setCurrency(request.getCurrency());
 
         // Set balance = initialValue with proper scale and rounding

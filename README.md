@@ -86,7 +86,7 @@ https://api.bflow-studio.com/swagger-ui/index.html
 
 Wompi remains the default provider. To test Polar in its isolated sandbox, set
 `PAYMENT_PROVIDER=polar`, `POLAR_ENV=sandbox`, `POLAR_ACCESS_TOKEN`,
-`POLAR_WEBHOOK_SECRET`,
+`POLAR_ORGANIZATION_ID`, `POLAR_WEBHOOK_SECRET`,
 `POLAR_PRODUCT_ID_PRO_MONTHLY`, `POLAR_PRODUCT_ID_PRO_YEARLY`, and
 `APP_BASE_URL`. Do not commit those values.
 

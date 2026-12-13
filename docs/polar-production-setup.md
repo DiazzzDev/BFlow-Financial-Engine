@@ -35,14 +35,12 @@ by the GitHub Actions secret `POLAR_SECRET_ARN`. The secret JSON must contain:
 ```json
 {
   "POLAR_ACCESS_TOKEN": "<organization access token>",
+  "POLAR_ORGANIZATION_ID": "<organization id>",
   "POLAR_WEBHOOK_SECRET": "<webhook secret>",
   "POLAR_PRODUCT_ID_PRO_MONTHLY": "<monthly product id>",
   "POLAR_PRODUCT_ID_PRO_YEARLY": "<yearly product id>"
 }
 ```
-
-`POLAR_ORGANIZATION_ID` is not consumed by the backend and is intentionally not
-required. Use an organization access token for the production Polar account.
 
 Set the production GitHub environment variables:
 

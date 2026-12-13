@@ -19,8 +19,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PolarPaymentGateway implements PaymentGateway {
     private static final String PRODUCTION_ENVIRONMENT = "production";
-    private static final String POLAR_API_URL = "https://api.polar.sh";
-    private static final String POLAR_SANDBOX_API_URL =
+    private static final String PRODUCTION_BASE_URL = "https://api.polar.sh";
+    private static final String SANDBOX_BASE_URL =
             "https://sandbox-api.polar.sh";
     private static final String AUTHORIZATION_HEADER = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
@@ -49,6 +49,7 @@ public class PolarPaymentGateway implements PaymentGateway {
         if (accessToken.isBlank() || productId.isBlank()) {
             throw new IllegalStateException("Polar is not configured");
         }
+        String baseUrl = baseUrl();
         Map<String, Object> body = Map.of(
                 "products", List.of(productId),
                 "customer_email", user.getEmail(),
@@ -61,7 +62,7 @@ public class PolarPaymentGateway implements PaymentGateway {
                 "trial_interval", "day",
                 "trial_interval_count", 7
         );
-        JsonNode response = restClientBuilder.baseUrl(apiBaseUrl()).build().post()
+        JsonNode response = restClientBuilder.baseUrl(baseUrl).build().post()
                 .uri("/v1/checkouts")
                 .header(AUTHORIZATION_HEADER, BEARER_PREFIX + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -79,7 +80,7 @@ public class PolarPaymentGateway implements PaymentGateway {
         if (subscription.getProviderSubscriptionId() == null) {
             throw new IllegalStateException("Polar subscription is not linked");
         }
-        restClientBuilder.baseUrl(apiBaseUrl()).build().patch()
+        restClientBuilder.baseUrl(baseUrl()).build().patch()
                 .uri("/v1/subscriptions/{id}", subscription.getProviderSubscriptionId())
                 .header(AUTHORIZATION_HEADER, BEARER_PREFIX + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -92,7 +93,7 @@ public class PolarPaymentGateway implements PaymentGateway {
         if (subscription.getProviderCustomerId() == null) {
             throw new IllegalStateException("Polar customer is not linked");
         }
-        JsonNode response = restClientBuilder.baseUrl(apiBaseUrl()).build().post()
+        JsonNode response = restClientBuilder.baseUrl(baseUrl()).build().post()
                 .uri("/v1/customer-portal/sessions")
                 .header(AUTHORIZATION_HEADER, BEARER_PREFIX + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -109,8 +110,8 @@ public class PolarPaymentGateway implements PaymentGateway {
                 ? yearlyProductId : monthlyProductId;
     }
 
-    private String apiBaseUrl() {
+    private String baseUrl() {
         return PRODUCTION_ENVIRONMENT.equalsIgnoreCase(environment)
-                ? POLAR_API_URL : POLAR_SANDBOX_API_URL;
+                ? PRODUCTION_BASE_URL : SANDBOX_BASE_URL;
     }
 }

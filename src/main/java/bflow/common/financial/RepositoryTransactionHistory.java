@@ -12,14 +12,14 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.time.LocalDate;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.Month;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -306,122 +306,135 @@ public class RepositoryTransactionHistory {
             return Page.empty(pageable);
         }
 
-        String unifiedSelect = selectBranches(criteria);
-        MapSqlParameterSource params = searchParameters(walletIds, criteria);
+        String unifiedSelect = selectFor(criteria);
+        MapSqlParameterSource params = createSearchParameters(
+                walletIds, criteria
+        );
+
+        String orderByClause = resolveOrderBy(pageable.getSort());
+
         String dataSql = "SELECT * FROM (" + unifiedSelect + ") unified "
-                + "ORDER BY " + resolveOrderBy(pageable.getSort())
-                + " LIMIT :limit OFFSET :offset";
+                + "ORDER BY " + orderByClause + " LIMIT :limit OFFSET :offset";
         params.addValue("limit", pageable.getPageSize());
         params.addValue("offset", pageable.getOffset());
 
         List<TransactionResponse> content = jdbc.query(
-                dataSql, params, (rs, rowNum) -> mapTransaction(rs)
+                dataSql, params, this::mapTransaction
         );
-        String countSql = "SELECT COUNT(*) FROM (" + unifiedSelect + ") unified";
+
+        String countSql =
+                "SELECT COUNT(*) FROM (" + unifiedSelect + ") unified";
         Long total = jdbc.queryForObject(countSql, params, Long.class);
+
         return new PageImpl<>(content, pageable, total != null ? total : 0L);
     }
 
-    private String selectBranches(final TransactionSearchCriteria criteria) {
+    private String selectFor(final TransactionSearchCriteria criteria) {
         if (criteria.type() != null) {
             return BRANCHES_BY_TYPE.get(criteria.type());
         }
         return String.join(
-                "\nUNION ALL\n", EXPENSE_BRANCH, INCOME_BRANCH, TRANSFER_BRANCH
+                "\nUNION ALL\n",
+                EXPENSE_BRANCH, INCOME_BRANCH, TRANSFER_BRANCH
         );
     }
 
-    private MapSqlParameterSource searchParameters(
+    private MapSqlParameterSource createSearchParameters(
             final List<UUID> walletIds,
             final TransactionSearchCriteria criteria
     ) {
-        boolean hasQuery = hasText(criteria.query());
-        boolean hasContributorFilter = hasValues(criteria.contributorIds());
+        boolean hasQuery = criteria.query() != null
+                && !criteria.query().isBlank();
+        boolean hasContributorFilter = criteria.contributorIds() != null
+                && !criteria.contributorIds().isEmpty();
         boolean hasDateFrom = criteria.dateFrom() != null;
         boolean hasDateTo = criteria.dateTo() != null;
         boolean hasDateFromInstant = criteria.dateFromInstant() != null;
         boolean hasDateToExclusiveInstant =
                 criteria.dateToExclusiveInstant() != null;
         boolean hasWalletFilter = criteria.filterWalletId() != null;
-        boolean hasCategoryFilter = hasValues(criteria.categoryIds());
+        boolean hasCategoryFilter = criteria.categoryIds() != null
+                && !criteria.categoryIds().isEmpty();
         boolean hasMinimumAmount = criteria.minimumAmount() != null;
         boolean hasMaximumAmount = criteria.maximumAmount() != null;
 
-        // IN parameters must be non-empty even when their predicate is disabled.
-        List<UUID> contributorIds = valuesOrSentinel(criteria.contributorIds());
-        List<UUID> categoryIds = valuesOrSentinel(criteria.categoryIds());
-        UUID filterWalletId = valueOrSentinel(criteria.filterWalletId());
+        // IN (:x) must be non-empty even when its filter is disabled.
+        List<UUID> contributorIds = hasContributorFilter
+                ? criteria.contributorIds()
+                : List.of(new UUID(0L, 0L));
+        List<UUID> categoryIds = hasCategoryFilter
+                ? criteria.categoryIds()
+                : List.of(new UUID(0L, 0L));
+        UUID filterWalletId = hasWalletFilter
+                ? criteria.filterWalletId()
+                : new UUID(0L, 0L);
+        LocalDate dateFrom = hasDateFrom
+                ? criteria.dateFrom()
+                : LocalDate.of(1, Month.JANUARY, 1);
+        LocalDate dateTo = hasDateTo
+                ? criteria.dateTo()
+                : LocalDate.of(9999, Month.DECEMBER, 31);
+        OffsetDateTime dateFromInstant = hasDateFromInstant
+                ? criteria.dateFromInstant().atOffset(ZoneOffset.UTC)
+                : Instant.EPOCH.atOffset(ZoneOffset.UTC);
+        OffsetDateTime dateToExclusiveInstant = hasDateToExclusiveInstant
+                ? criteria.dateToExclusiveInstant().atOffset(ZoneOffset.UTC)
+                : Instant.parse("9999-12-31T23:59:59Z")
+                        .atOffset(ZoneOffset.UTC);
+        String queryPattern = hasQuery
+                ? "%" + criteria.query().trim().toUpperCase() + "%"
+                : null;
+        BigDecimal minimumAmount = hasMinimumAmount
+                ? criteria.minimumAmount()
+                : BigDecimal.ZERO;
+        BigDecimal maximumAmount = hasMaximumAmount
+                ? criteria.maximumAmount()
+                : BigDecimal.ZERO;
 
         return new MapSqlParameterSource()
                 .addValue("walletIds", walletIds)
                 .addValue("hasQuery", hasQuery)
-                .addValue("queryPattern", queryPattern(criteria.query(), hasQuery))
+                .addValue("queryPattern", queryPattern)
                 .addValue("primaryWalletId", criteria.walletId())
                 .addValue("hasContributorFilter", hasContributorFilter)
                 .addValue("contributorIds", contributorIds)
                 .addValue("hasDateFrom", hasDateFrom)
-                .addValue("dateFrom", Objects.requireNonNullElse(
-                        criteria.dateFrom(), LocalDate.of(1, Month.JANUARY, 1)))
+                .addValue("dateFrom", dateFrom)
                 .addValue("hasDateTo", hasDateTo)
-                .addValue("dateTo", Objects.requireNonNullElse(
-                        criteria.dateTo(), LocalDate.of(9999, Month.DECEMBER, 31)))
+                .addValue("dateTo", dateTo)
                 .addValue("hasDateFromInstant", hasDateFromInstant)
-                .addValue("dateFromInstant", Objects.requireNonNullElse(
-                        criteria.dateFromInstant(), Instant.EPOCH)
-                        .atOffset(ZoneOffset.UTC))
-                .addValue("hasDateToExclusiveInstant", hasDateToExclusiveInstant)
-                .addValue("dateToExclusiveInstant", Objects.requireNonNullElse(
-                        criteria.dateToExclusiveInstant(),
-                        Instant.parse("9999-12-31T23:59:59Z"))
-                        .atOffset(ZoneOffset.UTC))
+                .addValue("dateFromInstant", dateFromInstant)
+                .addValue("hasDateToExclusiveInstant",
+                        hasDateToExclusiveInstant)
+                .addValue("dateToExclusiveInstant", dateToExclusiveInstant)
                 .addValue("hasWalletFilter", hasWalletFilter)
                 .addValue("filterWalletId", filterWalletId)
                 .addValue("hasCategoryFilter", hasCategoryFilter)
                 .addValue("categoryIds", categoryIds)
                 .addValue("hasMinimumAmount", hasMinimumAmount)
-                .addValue("minimumAmount", Objects.requireNonNullElse(
-                        criteria.minimumAmount(), BigDecimal.ZERO))
+                .addValue("minimumAmount", minimumAmount)
                 .addValue("hasMaximumAmount", hasMaximumAmount)
-                .addValue("maximumAmount", Objects.requireNonNullElse(
-                        criteria.maximumAmount(), BigDecimal.ZERO));
+                .addValue("maximumAmount", maximumAmount);
     }
 
-    private static boolean hasText(final String value) {
-        return value != null && !value.isBlank();
-    }
-
-    private static boolean hasValues(final List<?> values) {
-        return values != null && !values.isEmpty();
-    }
-
-    private static String queryPattern(final String query,
-                                       final boolean hasQuery) {
-        return hasQuery ? "%" + query.trim().toUpperCase() + "%" : null;
-    }
-
-    private static List<UUID> valuesOrSentinel(final List<UUID> values) {
-        return hasValues(values) ? values : List.of(new UUID(0L, 0L));
-    }
-
-    private static UUID valueOrSentinel(final UUID value) {
-        return value != null ? value : new UUID(0L, 0L);
-    }
-
-    private TransactionResponse mapTransaction(final ResultSet rs)
-            throws SQLException {
+    private TransactionResponse mapTransaction(
+            final ResultSet rs,
+            final int rowNum
+    ) throws SQLException {
         TransactionResponse dto = new TransactionResponse();
         dto.setId(rs.getString("id"));
         dto.setType(TransactionType.valueOf(rs.getString("type")));
         dto.setTitle(rs.getString("title"));
         dto.setDescription(rs.getString("description"));
         dto.setAmount(rs.getBigDecimal(AMOUNT_COLUMN));
-        Timestamp timestamp = rs.getTimestamp(DEFAULT_SORT_COLUMN);
-        dto.setDate(timestamp == null ? null : timestamp.toInstant());
+        Timestamp ts = rs.getTimestamp(DEFAULT_SORT_COLUMN);
+        dto.setDate(ts != null ? ts.toInstant() : null);
         dto.setWalletId(rs.getString("wallet_id"));
         dto.setWalletName(rs.getString("wallet_name"));
         dto.setCounterpartWalletId(rs.getString("counterpart_wallet_id"));
         dto.setCounterpartWalletName(
-                rs.getString("counterpart_wallet_name"));
+                rs.getString("counterpart_wallet_name")
+        );
         dto.setCategoryId(rs.getString("category_id"));
         dto.setCategoryName(rs.getString("category_name"));
         dto.setCategoryIcon(rs.getString("category_icon"));
@@ -431,7 +444,8 @@ public class RepositoryTransactionHistory {
             dto.setContributorName(rs.getString("contributor_name"));
             dto.setContributorEmail(rs.getString("contributor_email"));
             dto.setContributorPictureUrl(
-                    rs.getString("contributor_picture_url"));
+                    rs.getString("contributor_picture_url")
+            );
         }
         dto.setStatus(rs.getString("status"));
         dto.setSource(rs.getString("source"));

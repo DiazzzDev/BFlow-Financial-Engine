@@ -35,9 +35,7 @@ public class ServiceTransactionHistory {
      * belongs to.
      *
      * @param userId authenticated user identifier.
-     * @param query optional search text.
-     * @param type optional transaction type filter.
-     * @param contributorIds optional contributor id filter.
+     * @param criteria filters for the global transaction history.
      * @param pageable pagination information.
      * @return paginated transaction history.
      */
@@ -53,7 +51,9 @@ public class ServiceTransactionHistory {
         );
 
         return repositoryTransactionHistory.search(
-                walletIds, criteria, pageable
+                walletIds,
+                criteria,
+                pageable
         );
     }
 

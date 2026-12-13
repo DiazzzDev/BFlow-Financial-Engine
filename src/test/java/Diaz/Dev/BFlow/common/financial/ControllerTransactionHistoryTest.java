@@ -4,6 +4,7 @@ import bflow.auth.services.CurrentUserService;
 import bflow.common.financial.ControllerTransactionHistory;
 import bflow.common.financial.ServiceTransactionHistory;
 import bflow.common.financial.TransactionResponse;
+import bflow.common.financial.TransactionSearchCriteria;
 import bflow.common.i18n.MessageService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,9 +19,8 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ControllerTransactionHistoryTest {
@@ -48,7 +48,10 @@ class ControllerTransactionHistoryTest {
         when(currentUserService.getCurrentUserId(authentication)).thenReturn(userId);
         when(messageService.get("transactionHistory.retrieved"))
                 .thenReturn("History loaded");
-        when(historyService.getGlobalHistory(eq(userId), any(), eq(pageable)))
+        TransactionSearchCriteria criteria = TransactionSearchCriteria.global(
+                "coffee", null, null, null, null, null, null,
+                null, null, null, null);
+        when(historyService.getGlobalHistory(userId, criteria, pageable))
                 .thenReturn(page);
 
         var response = controller.getGlobalHistory(authentication,
@@ -56,6 +59,7 @@ class ControllerTransactionHistoryTest {
                 null, null, pageable, request);
 
         assertNotNull(response);
+        verify(historyService).getGlobalHistory(userId, criteria, pageable);
     }
 
     @Test
@@ -67,8 +71,8 @@ class ControllerTransactionHistoryTest {
         when(currentUserService.getCurrentUserId(authentication)).thenReturn(userId);
         when(messageService.get("transactionHistory.wallet.retrieved"))
                 .thenReturn("Wallet history loaded");
-        when(historyService.getWalletHistory(eq(walletId), eq(userId),
-                eq("rent"), eq(null), eq(null), eq(pageable)))
+        when(historyService.getWalletHistory(walletId, userId,
+                "rent", null, null, pageable))
                 .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
         var response = controller.getWalletHistory(walletId, authentication,

@@ -86,6 +86,12 @@ variable "ecs_service_name" {
   default = "bflow-service"
 }
 
+variable "ecs_off_hours_enabled" {
+  type        = bool
+  description = "Enable the production ECS service schedule: stop at midnight and start at 08:00 America/El_Salvador."
+  default     = false
+}
+
 variable "ecs_task_family" {
   type    = string
   default = "bflow-backend"

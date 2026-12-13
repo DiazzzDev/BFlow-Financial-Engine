@@ -7,10 +7,11 @@ import bflow.common.idempotency.config.IdempotencyProperties;
 import bflow.common.idempotency.filter.IdempotencyFilter;
 import bflow.common.idempotency.service.IdempotencyService;
 import bflow.rate_limit.filter.RateLimitFilter;
-import jakarta.servlet.http.HttpServletRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -22,6 +23,8 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import java.util.Set;
+
 /**
  * Main security configuration for the application.
  */
@@ -29,7 +32,17 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @EnableWebSecurity
 @RequiredArgsConstructor
 @EnableMethodSecurity
+@SuppressWarnings("java:S4502") // All non-bearer exemptions are signed webhooks or exact-Origin-checked session endpoints.
 public class SecurityConfig {
+    private static final String BEARER_PREFIX = "Bearer ";
+    private static final Set<String> CSRF_EXEMPT_PATHS = Set.of(
+            "/api/v1/webhooks/wompi",
+            "/api/v1/webhooks/polar",
+            "/webhooks/polar",
+            "/api/v1/auth/session/restore",
+            "/api/v1/auth/session/logout"
+    );
+
     /** Filter responsible for applying request rate limiting. */
     private final RateLimitFilter rateLimitFilter;
 
@@ -57,10 +70,6 @@ public class SecurityConfig {
      * @return the built filter chain.
      * @throws Exception if configuration fails.
      */
-    // This API authenticates users with explicit Bearer headers, never browser
-    // cookies. Public auth routes are stateless; signed webhooks validate their
-    // own provider signatures. Keep this scoped exception documented for S4502.
-    @SuppressWarnings("java:S4502")
     @Bean
     public SecurityFilterChain filterChain(final HttpSecurity http)
             throws Exception {
@@ -75,7 +84,8 @@ public class SecurityConfig {
 
         return http
                 .csrf(csrf -> csrf.ignoringRequestMatchers(
-                        SecurityConfig::isCsrfExemptRequest))
+                        SecurityConfig::isCsrfExempt
+                ))
                 .cors(Customizer.withDefaults())
                 .sessionManagement(sess ->
                         sess.sessionCreationPolicy(
@@ -97,6 +107,8 @@ public class SecurityConfig {
                                 "/actuator/metrics/**"
                         ).permitAll()
                         .requestMatchers("/api/v1/legal/**").permitAll()
+                        .requestMatchers("/api/v1/auth/session/restore",
+                                "/api/v1/auth/session/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/plans/**").permitAll()
                         .requestMatchers("/api/v1/webhooks/wompi").permitAll()
                         .requestMatchers("/api/v1/webhooks/polar").permitAll()
@@ -125,24 +137,15 @@ public class SecurityConfig {
                 .build();
     }
 
-    /**
-     * Ignore CSRF only when the request cannot rely on ambient browser
-     * credentials: explicit Bearer tokens, public Cognito auth endpoints,
-     * and payment-provider webhooks validated by their own signatures.
-     */
-    private static boolean isCsrfExemptRequest(
-            final HttpServletRequest request
-    ) {
-        String authorization = request.getHeader("Authorization");
-        if (authorization != null
-                && authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
-            return true;
-        }
-
-        String path = request.getRequestURI();
-        return path.startsWith("/api/auth/")
-                || path.equals("/api/v1/webhooks/wompi")
-                || path.equals("/api/v1/webhooks/polar")
-                || path.equals("/webhooks/polar");
+    /** Exempts explicit Bearer credentials and signed provider webhooks. */
+    static boolean isCsrfExempt(final HttpServletRequest request) {
+        String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
+        boolean usesBearerToken = authorization != null
+                && authorization.length() > BEARER_PREFIX.length()
+                && authorization.regionMatches(
+                        true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length()
+                );
+        return usesBearerToken
+                || CSRF_EXEMPT_PATHS.contains(request.getServletPath());
     }
 }

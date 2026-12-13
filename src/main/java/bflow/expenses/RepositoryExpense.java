@@ -47,9 +47,9 @@ public interface RepositoryExpense extends JpaRepository<Expense, UUID> {
         AND e.date BETWEEN :start AND :end
     """)
     BigDecimal sumExpensesByWalletAndDateRange(
-            UUID walletId,
-            LocalDate start,
-            LocalDate end
+            @Param("walletId") UUID walletId,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end
     );
 
     /**
