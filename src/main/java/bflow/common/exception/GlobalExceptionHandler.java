@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.apache.catalina.connector.ClientAbortException;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
@@ -288,6 +289,26 @@ public final class GlobalExceptionHandler {
                 request.getRequestURI(),
                 ex.getClass().getSimpleName()
         );
+    }
+
+    /**
+     * Preserves HTTP statuses raised deliberately by controllers and services.
+     * @param ex the exception carrying the intended status and optional reason.
+     * @param request the current request.
+     * @return error response with the status raised by the application.
+     */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiResponse<Void>> handleResponseStatus(
+            final ResponseStatusException ex,
+            final HttpServletRequest request
+    ) {
+        String message = ex.getReason() != null
+                ? ex.getReason()
+                : ex.getStatusCode().toString();
+
+        return ResponseEntity
+                .status(ex.getStatusCode())
+                .body(ApiResponse.error(message, request.getRequestURI()));
     }
 
     /**
