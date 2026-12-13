@@ -24,10 +24,17 @@ FROM eclipse-temurin:21-jre-noble
 
 WORKDIR /app
 
+# Bump this from the deployment workflow to prevent a cached apt layer from
+# hiding security updates published after the previous image build.
+ARG UBUNTU_SECURITY_REFRESH=local
+
 # Apply all available Ubuntu package updates in the runtime image. Updating only
 # apt leaves vulnerable base packages such as libc, OpenSSL, and Kerberos behind.
-RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+RUN echo "Ubuntu security refresh: ${UBUNTU_SECURITY_REFRESH}" \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get full-upgrade --yes --no-install-recommends \
+    && DEBIAN_FRONTEND=noninteractive apt-get install --yes --only-upgrade --no-install-recommends \
+        libc6 libc-bin libgcc-s1 libstdc++6 gcc-14 tar \
     && rm -rf /var/lib/apt/lists/*
 
 # Create a non-root user for security

@@ -1,7 +1,6 @@
 package bflow.auth.security;
 
 import bflow.common.i18n.MessageService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Component;
  * Validates Cognito ID tokens using the configured JWT decoder.
  */
 @Component
-@RequiredArgsConstructor
 public class CognitoIdTokenValidator {
 
     /** Service for resolving localized messages. */
@@ -22,8 +20,15 @@ public class CognitoIdTokenValidator {
     /**
      * Decoder used to validate Cognito ID tokens.
      */
-    @Qualifier("cognitoIdTokenDecoder")
     private final JwtDecoder idTokenDecoder;
+
+    public CognitoIdTokenValidator(
+            final MessageService messageService,
+            @Qualifier("cognitoIdTokenDecoder") final JwtDecoder idTokenDecoder
+    ) {
+        this.messageService = messageService;
+        this.idTokenDecoder = idTokenDecoder;
+    }
 
     @Value("${app.auth.cognito-client-id}")
     private String cognitoClientId;

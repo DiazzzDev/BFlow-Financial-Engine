@@ -294,6 +294,8 @@ jobs:
           context: .
           file: ./Dockerfile
           push: true
+          build-args: |
+            UBUNTU_SECURITY_REFRESH=${{ github.run_id }}
 
           tags: |
             ${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
