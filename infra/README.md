@@ -1,5 +1,11 @@
 # BFlow infrastructure
 
+> **Terraform consolidation:** A copy of this infrastructure is being
+> centralized in [BFlow-Infrastructure](https://github.com/DiazzzDev/BFlow-Infrastructure).
+> This repository's Terraform files and local state are preserved. Use the
+> centralized stack for changes after its state migration and no-op plan are
+> verified; do not remove this copy during the migration.
+
 Terraform is the single source of truth for AWS infrastructure. It replaces
 the sequential AWS CLI bootstrap/destroy workflow, whose partial progress and
 implicit `outputs.env` state made a full deployment take two to four days.
