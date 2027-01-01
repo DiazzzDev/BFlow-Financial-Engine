@@ -12,7 +12,6 @@ import bflow.notifications.DTO.NotificationResponse;
 import bflow.notifications.entity.Notification;
 import bflow.notifications.enums.NotificationType;
 import bflow.notifications.repository.NotificationRepository;
-import bflow.notifications.service.NotificationCreatedEvent;
 import bflow.notifications.service.NotificationService;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -21,7 +20,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.time.Instant;
@@ -65,9 +63,6 @@ class NotificationServiceTest {
     @Mock
     private MessageService messageService;
 
-    @Mock
-    private ApplicationEventPublisher eventPublisher;
-
     private NotificationService notificationService;
 
     @BeforeEach
@@ -77,8 +72,7 @@ class NotificationServiceTest {
                 emailService,
                 repositoryUser,
                 emailTemplateService,
-                messageService,
-                eventPublisher
+                messageService
         );
 
         // Shared stub — not every test in this class triggers a
@@ -149,8 +143,6 @@ class NotificationServiceTest {
 
         ArgumentCaptor<Notification> notification =
                 ArgumentCaptor.forClass(Notification.class);
-        ArgumentCaptor<Object> publishedEvent =
-                ArgumentCaptor.forClass(Object.class);
         verify(notificationRepository).save(notification.capture());
         assertEquals(NotificationType.SUBSCRIPTION_RENEWAL,
                 notification.getValue().getType());
@@ -158,14 +150,6 @@ class NotificationServiceTest {
         assertEquals("Próximo cobro", notification.getValue().getTitle());
         assertEquals("El plan Pro se renueva el 2026-11-28",
                 notification.getValue().getMessage());
-        verify(eventPublisher).publishEvent(publishedEvent.capture());
-        assertEquals(new NotificationCreatedEvent(
-                null,
-                user.getId(),
-                NotificationType.SUBSCRIPTION_RENEWAL,
-                "Próximo cobro",
-                "El plan Pro se renueva el 2026-11-28"),
-                publishedEvent.getValue());
     }
 
     @Test

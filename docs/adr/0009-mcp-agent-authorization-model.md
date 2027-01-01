@@ -4,6 +4,11 @@
 - **Date:** 2026-09-12
 - **Resolves:** [#92 — Define Agent Access Scope Model](https://github.com/DiazzzDev/BFlow-Financial-Engine/issues/92)
 
+> This ADR defines the authorization contract in the BFlow API repository;
+> MCP tools live in the separate [bflow-mcp service](https://github.com/DiazzzDev/bflow-mcp).
+> Use that repository's README and architecture guide for the current tool list
+> and deployment topology.
+
 ## Context
 
 BFlow's REST API is a stateless resource server: every request carries a

@@ -1,4 +1,4 @@
-# ADR-0006: Multi-Stage CI/CD Pipeline with Security Gates, Environment Validation, and Automated ECS Deployment
+# ADR-0004: Multi-Stage CI/CD Pipeline with Security Gates, Environment Validation, and Automated ECS Deployment
 
 - **Status:** Accepted
 - **Date:** 2026-07-12

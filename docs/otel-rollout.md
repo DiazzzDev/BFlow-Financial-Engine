@@ -8,7 +8,7 @@ This runbook is meant for the production rollout of the ADOT Java agent for the 
 
 - Transaction Search in AWS X-Ray is enabled in the AWS console.
 - The ECS service is healthy and the task definition is already using the standard production environment variables.
-- The task role has the `bflow-otel-traces` inline policy (X-Ray write), applied with `terraform apply`.
+- The task role has the `bflow-otel-traces` inline policy (X-Ray write), applied through the BFlow-Infrastructure workflow after state handoff and plan review.
 - The CloudWatch log group is `/ecs/bflow`.
 
 ## Enablement summary
@@ -52,7 +52,11 @@ The switch is the `OTEL_ENABLED` repository variable read by the GitHub Actions 
 
 1. In GitHub: repository Settings -> Secrets and variables -> Actions -> Variables tab. Create or edit `OTEL_ENABLED` (`true` to enable, `false` to roll back). Put it where the other variables (`S3_BUCKET`, `AWS_REGION`, ...) live: repository level or the `production` environment.
 2. Optional: set `OTEL_SAMPLE_RATIO` (default `0.1`) in the same place.
-3. Apply the X-Ray policy once: `cd infra/terraform && terraform plan && terraform apply`.
+3. The X-Ray policy is part of the central ECS Terraform stack. Follow the
+   [state migration guide](https://github.com/DiazzzDev/BFlow-Infrastructure/blob/main/docs/migration/terraform-state.md)
+   first; the stack must have an imported state and a reviewed plan before the
+   owner changes the policy. Use BFlow-Infrastructure's approved plan/apply
+   process; the former `infra/terraform` path is retired.
 4. Roll out in this order:
    1. Deploy with `OTEL_ENABLED=false` first. This validates the image, the access log and the task definition with the agent inert.
    2. Enable Transaction Search in the console and run the commands from "Before deploy".
@@ -162,15 +166,15 @@ aws logs tail aws/spans --follow | head
 - The CloudWatch `aws/spans` log group is the final place where traces are indexed for search and correlation.
 - The actual cost impact is only known after the rollout is complete and the data has been compared to the baseline week.
 
-## Estado en producción y verificaciones (22/10/2026)
+## Production status and checks (2026-10-22)
 
-- **Interruptor real:** la variable de GitHub Actions `OTEL_ENABLED` solo gobierna `JAVA_TOOL_OPTIONS` (en `deploy.yml`). El resto de las `OTEL_*` van siempre en la task definition y no hacen nada sin el agente.
-- **Revisiones:** `bflow-backend:30` = agente inerte (punto de rollback); `bflow-backend:31` = agente activo (ADOT 2.31.0-aws).
-- **Rollback rápido:** `aws ecs update-service --cluster bflow-cluster --service bflow-service --task-definition bflow-backend:30`, y poner `OTEL_ENABLED=false` en GitHub para que el siguiente deploy no lo reactive.
-- **Query strings:** se redactan con `OTEL_INSTRUMENTATION_SANITIZATION_URL_EXPERIMENTAL_SENSITIVE_QUERY_PARAMETERS` (definida en `deploy.yml`). Es una lista de bloqueo: al añadir un `@RequestParam` sensible hay que añadirlo ahí.
-- **Medido en producción con el agente:** arranque 246 s (antes 178 s); memoria ~58 % (antes ~48 % en una task recién iniciada); CPU en régimen ~0.8 % (antes ~0.5 %), con ~1 h de datos.
-- **Trazas:** Transaction Search activo con indexación al 1 %; `aws/spans` con retención de 7 días.
-- **Verificado:** spans SERVER y JDBC con SQL con `?`; `url.query` redactado; mismo `trace_id` en logs y spans; `xray:PutTraceSegments` basta para el endpoint OTLP; el filtro `Http5xx` cuenta 500 reales; p95 funciona sobre la métrica de filtro.
-- **Excepciones:** una excepción manejada por `GlobalExceptionHandler` no se registra en el span (queda con status ERROR y código 500, sin stacktrace); el detalle está en la línea de log con el mismo `trace_id`.
-- **Aviso del agente:** `otel.instrumentation.common.db-statement-sanitizer.enabled` está obsoleta y se eliminará en 3.0. La nueva es `otel.instrumentation.common.db.query-sanitization.enabled` (su variable de entorno equivalente no está verificada en 2.31.0).
-- **Pendiente de verificar:** enlace automático logs-trazas en la consola de CloudWatch; memoria y CPU a 24 h; costo de CloudWatch y X-Ray; disparo real de la regla de tasks detenidas.
+- **Actual switch:** the GitHub Actions variable `OTEL_ENABLED` controls only `JAVA_TOOL_OPTIONS` in `deploy.yml`. The other `OTEL_*` values are always present in the task definition and have no effect without the agent.
+- **Task revisions:** `bflow-backend:30` has the agent inactive and is the rollback point; `bflow-backend:31` has the agent active (ADOT 2.31.0-aws).
+- **Quick rollback:** run `aws ecs update-service --cluster bflow-cluster --service bflow-service --task-definition bflow-backend:30`, then set `OTEL_ENABLED=false` in GitHub so the next deployment does not re-enable it.
+- **Query strings:** `OTEL_INSTRUMENTATION_SANITIZATION_URL_EXPERIMENTAL_SENSITIVE_QUERY_PARAMETERS` in `deploy.yml` redacts them. This is a blocklist: add every sensitive `@RequestParam` there.
+- **Measured in production with the agent:** startup 246 s (178 s before); memory about 58% (about 48% on a newly started task before); steady-state CPU about 0.8% (about 0.5% before), based on about one hour of data.
+- **Traces:** Transaction Search is active with 1% indexing; `aws/spans` retains data for 7 days.
+- **Verified:** SERVER and JDBC spans show SQL with `?`; `url.query` is redacted; logs and spans share the same `trace_id`; `xray:PutTraceSegments` is sufficient for the OTLP endpoint; the `Http5xx` filter counts real 500 responses; p95 works on the filter metric.
+- **Exceptions:** an exception handled by `GlobalExceptionHandler` is not recorded in the span (the span remains ERROR with code 500 and no stack trace); details are in the log line with the same `trace_id`.
+- **Agent notice:** `otel.instrumentation.common.db-statement-sanitizer.enabled` is deprecated and will be removed in 3.0. The replacement is `otel.instrumentation.common.db.query-sanitization.enabled`; its equivalent environment variable is unverified in 2.31.0.
+- **Still to verify:** automatic log-to-trace links in CloudWatch, CPU and memory over 24 hours, CloudWatch and X-Ray cost, and whether the stopped-task rule actually triggers.

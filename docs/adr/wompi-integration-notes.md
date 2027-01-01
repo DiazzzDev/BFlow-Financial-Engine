@@ -1,6 +1,6 @@
 # Wompi Integration Notes
 
-Operational reference for working with Wompi SV. For the architectural decisions behind this integration, see [ADR-0005: Wompi Payment Gateway Integration](./0005-wompi-payment-gateway.md).
+Operational reference for working with Wompi SV. For the architectural decision behind this integration, see [ADR-0014: Wompi Payment Gateway Integration](./0014-wompi-payment-gateway.md).
 
 ## Tools to resolve issues
 
@@ -46,7 +46,7 @@ There is no API to trigger a refund. The process is:
 4. Funds may be held for up to 120 days during security monitoring or dispute investigation.
 5. Wompi does not guarantee refund approval, and may charge an additional processing fee regardless of outcome.
 
-Application-side, a refund is reflected as an admin-triggered state change (`Payment.status = REFUNDED`, subscription canceled with immediate effect) once BFlow confirms the refund was actually processed by Wompi — not at the moment the user requests it. See ADR-0005 for the reasoning behind this timing.
+Application-side, a refund is reflected as an admin-triggered state change (`Payment.status = REFUNDED`, subscription canceled with immediate effect) once BFlow confirms the refund was actually processed by Wompi — not at the moment the user requests it. See ADR-0014 for the reasoning behind this timing.
 
 ## Testing
 

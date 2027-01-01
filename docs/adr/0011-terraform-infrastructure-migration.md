@@ -2,6 +2,17 @@
 
 **Status:** Accepted
 
+## Current implementation status
+
+The Terraform configuration has been copied to
+[BFlow-Infrastructure](https://github.com/DiazzzDev/BFlow-Infrastructure),
+under `stacks/ecs/production`. Its state guide still marks the ECS state as
+migrating and requires import plus a no-change plan. The original path and
+blueprint below record the decision at the time; the central
+[state migration guide](https://github.com/DiazzzDev/BFlow-Infrastructure/blob/main/docs/migration/terraform-state.md)
+is the current procedure. Configuration consolidation does not mean ECS is
+retired or state ownership has transferred.
+
 ## Context
 
 AWS infrastructure was created through an ordered collection of Bash/AWS CLI
@@ -14,11 +25,11 @@ always-on infrastructure or moving credentials into source control/state.
 
 ## Decision
 
-Terraform under `infra/terraform` is the declarative source of truth. Operators
-run Terraform directly with `terraform -chdir=infra/terraform <command>`;
-there are no shell wrappers for provisioning or destruction. The old
-infrastructure Bash scripts are removed so they cannot overwrite
-Terraform-managed resources or reintroduce drift.
+At the time this ADR was accepted, Terraform under `infra/terraform` became the
+declarative source of truth and operators ran it directly from that directory.
+That local path has since been removed. BFlow-Infrastructure now owns the
+Terraform source, validation, and plan/apply workflow; the ECS application
+release workflow remains here and only releases the selected image tag.
 
 Terraform owns networking, S3 controls, ECR lifecycle, ECS cluster, IAM/OIDC,
 Secrets Manager secret containers, OCR resources, the budget, and optional
@@ -37,24 +48,21 @@ local Terraform state file.
 
 ## Migration blueprint
 
-1. Rebuild the devcontainer to obtain Terraform.
-2. Configure `terraform.tfvars` from the committed example.
-3. Initialise Terraform and import existing resources into state.
-4. Reconcile `terraform plan` until it contains only intentional changes.
-5. Apply interactively, then copy Terraform outputs to GitHub production
-   variables/secrets.
-6. Stop running the legacy scripts.
+The numbered steps below record the original local migration proposal. Current
+source and state procedures are maintained in the linked BFlow-Infrastructure
+repository; do not follow the old local `terraform.tfvars`, init, or apply
+instructions in this historical ADR.
 
-No resource is recreated during import. A remote, access-controlled state
-backend and separate Terraform CI role are a later step; until then, state is
-operator-owned and infrastructure apply requires an administrator review.
+The original proposal intended to import resources without recreating them.
+The active state handoff and its controls are described in the central state
+migration guide linked above; its current completion status must be checked
+there before any infrastructure change.
 
 ## Consequences
 
-Infrastructure planning becomes dependency-aware and reviewable before any AWS
-mutation. Terraform's expected execution is minutes rather than the previous
-two-to-four-day recovery cycle. CI checks formatting and validation on every
-infrastructure pull request.
+Infrastructure planning is dependency-aware and reviewable before any AWS
+mutation. BFlow-Infrastructure validates and deploys the central stacks; state
+handoff remains subject to the import and no-change plan documented there.
 
 The trade-off is an explicit one-time import and careful state custody. The
 repository no longer carries a second provisioning implementation, preventing

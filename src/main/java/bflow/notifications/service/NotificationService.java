@@ -15,7 +15,6 @@ import bflow.notifications.repository.NotificationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.mapstruct.factory.Mappers;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
@@ -52,9 +51,6 @@ public final class NotificationService {
 
     /** Service for resolving localized messages. */
     private final MessageService messageService;
-
-    /** Publishes notification events after persistence. */
-    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * Send a warning notification about budget usage.
@@ -279,9 +275,7 @@ public final class NotificationService {
         notification.setMessage(message);
         notification.setReferenceId(referenceId);
 
-        Notification saved = notificationRepository.save(notification);
-        eventPublisher.publishEvent(new NotificationCreatedEvent(
-                saved.getId(), userId, type, title, message));
+        notificationRepository.save(notification);
     }
 
     /**

@@ -43,7 +43,6 @@ jobs:
           RDS_SECRET_ARN: ${{ secrets.RDS_SECRET_ARN }}
           WOMPI_SECRET_ARN: ${{ secrets.WOMPI_SECRET_ARN }}
           POLAR_SECRET_ARN: ${{ secrets.POLAR_SECRET_ARN }}
-          FIREBASE_SECRET_ARN: ${{ secrets.FIREBASE_SECRET_ARN }}
           GMAIL_SECRET_ARN: ${{ secrets.GMAIL_SECRET_ARN }}
 
           AWS_REGION: ${{ vars.AWS_REGION }}
@@ -70,7 +69,6 @@ jobs:
           RECEIPT_OCR_RESULTS_TOPIC_ARN: ${{ vars.RECEIPT_OCR_RESULTS_TOPIC_ARN }}
           GMAIL_IMPORT_QUEUE_URL: ${{ vars.GMAIL_IMPORT_QUEUE_URL }}
           TEXTRACT_SNS_ROLE_ARN: ${{ vars.TEXTRACT_SNS_ROLE_ARN }}
-          FIREBASE_ENABLED: ${{ vars.FIREBASE_ENABLED || 'false' }}
 
         run: |
           set -euo pipefail
@@ -80,7 +78,6 @@ jobs:
             RDS_SECRET_ARN
             WOMPI_SECRET_ARN
             POLAR_SECRET_ARN
-            FIREBASE_SECRET_ARN
             GMAIL_SECRET_ARN
             AWS_REGION
             ECR_REPOSITORY
@@ -165,12 +162,11 @@ jobs:
           RDS_SECRET_ARN: ${{ secrets.RDS_SECRET_ARN }}
           WOMPI_SECRET_ARN: ${{ secrets.WOMPI_SECRET_ARN }}
           POLAR_SECRET_ARN: ${{ secrets.POLAR_SECRET_ARN }}
-          FIREBASE_SECRET_ARN: ${{ secrets.FIREBASE_SECRET_ARN }}
           GMAIL_SECRET_ARN: ${{ secrets.GMAIL_SECRET_ARN }}
         run: |
           set -euo pipefail
 
-          for var in RDS_SECRET_ARN WOMPI_SECRET_ARN POLAR_SECRET_ARN FIREBASE_SECRET_ARN GMAIL_SECRET_ARN; do
+          for var in RDS_SECRET_ARN WOMPI_SECRET_ARN POLAR_SECRET_ARN GMAIL_SECRET_ARN; do
             secret_arn="${!var}"
             stages=$(aws secretsmanager describe-secret \
               --secret-id "$secret_arn" \
@@ -313,7 +309,6 @@ jobs:
           RDS_SECRET_ARN: ${{ secrets.RDS_SECRET_ARN }}
           WOMPI_SECRET_ARN: ${{ secrets.WOMPI_SECRET_ARN }}
           POLAR_SECRET_ARN: ${{ secrets.POLAR_SECRET_ARN }}
-          FIREBASE_SECRET_ARN: ${{ secrets.FIREBASE_SECRET_ARN }}
           GMAIL_SECRET_ARN: ${{ secrets.GMAIL_SECRET_ARN }}
           COGNITO_ISSUER_URI: ${{ vars.COGNITO_ISSUER_URI }}
           COGNITO_USER_POOL_ID: ${{ vars.COGNITO_USER_POOL_ID }}
@@ -325,7 +320,6 @@ jobs:
           RECEIPT_OCR_RESULTS_TOPIC_ARN: ${{ vars.RECEIPT_OCR_RESULTS_TOPIC_ARN }}
           GMAIL_IMPORT_QUEUE_URL: ${{ vars.GMAIL_IMPORT_QUEUE_URL }}
           TEXTRACT_SNS_ROLE_ARN: ${{ vars.TEXTRACT_SNS_ROLE_ARN }}
-          FIREBASE_ENABLED: ${{ vars.FIREBASE_ENABLED || 'false' }}
           OTEL_ENABLED: ${{ vars.OTEL_ENABLED || 'false' }}
           OTEL_SAMPLE_RATIO: ${{ vars.OTEL_SAMPLE_RATIO || '0.1' }}
           JAVA_TOOL_OPTIONS: ${{ vars.OTEL_ENABLED == 'true' && '-javaagent:/opt/otel/aws-opentelemetry-agent.jar' || '' }}

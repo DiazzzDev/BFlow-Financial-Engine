@@ -9,7 +9,7 @@ Invalid request bodies and validated parameters return HTTP `400` with `code: VA
 ```json
 {
   "success": false,
-  "message": "date: La fecha no puede ser futura.",
+  "message": "date: The date cannot be in the future.",
   "timestamp": "2026-10-30T03:34:45.065Z",
   "path": "/api/v1/incomes",
   "code": "VALIDATION_ERROR",
@@ -17,7 +17,7 @@ Invalid request bodies and validated parameters return HTTP `400` with `code: VA
     {
       "field": "date",
       "code": "transaction.date.futureNotAllowed",
-      "message": "La fecha no puede ser futura."
+      "message": "The date cannot be in the future."
     }
   ]
 }

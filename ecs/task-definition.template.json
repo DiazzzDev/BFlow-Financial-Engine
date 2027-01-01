@@ -135,10 +135,6 @@
           "value": "${POLAR_ENV}"
         },
         {
-          "name": "FIREBASE_ENABLED",
-          "value": "${FIREBASE_ENABLED}"
-        },
-        {
           "name": "S3_BUCKET",
           "value": "${S3_BUCKET}"
         },
@@ -212,14 +208,6 @@
         {
           "name": "POLAR_PRODUCT_ID_PRO_YEARLY",
           "valueFrom": "${POLAR_SECRET_ARN}:POLAR_PRODUCT_ID_PRO_YEARLY::"
-        },
-        {
-          "name": "FIREBASE_PROJECT_ID",
-          "valueFrom": "${FIREBASE_SECRET_ARN}:FIREBASE_PROJECT_ID::"
-        },
-        {
-          "name": "FIREBASE_SERVICE_ACCOUNT_JSON_BASE64",
-          "valueFrom": "${FIREBASE_SECRET_ARN}:FIREBASE_SERVICE_ACCOUNT_JSON_BASE64::"
         },
         {
           "name": "GMAIL_CLIENT_ID",

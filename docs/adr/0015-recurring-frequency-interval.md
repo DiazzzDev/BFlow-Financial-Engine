@@ -1,4 +1,4 @@
-# ADR-0006: Separation of `frequency` and `intervalValue` in Recurring Transactions
+# ADR-0015: Separation of `frequency` and `intervalValue` in Recurring Transactions
 
 - **Status:** Accepted
 - **Date:** 2026-08-13

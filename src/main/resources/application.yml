@@ -119,10 +119,6 @@ aws:
   cognito:
     user-pool-id: ${COGNITO_USER_POOL_ID}
 
-firebase:
-  enabled: ${FIREBASE_ENABLED:false}
-  project-id: ${FIREBASE_PROJECT_ID:}
-  service-account-json-base64: ${FIREBASE_SERVICE_ACCOUNT_JSON_BASE64:}
 
 security:
   password-reset:

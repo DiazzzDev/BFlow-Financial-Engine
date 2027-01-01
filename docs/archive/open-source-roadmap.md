@@ -1,5 +1,8 @@
 # Open source readiness roadmap
 
+> Archived proposal with no linked or owned issue tracker. Use the active
+> [documentation index](../README.md) for current setup and operations.
+
 This roadmap prioritizes making BFlow safe and predictable to run for someone
 who does not have access to the maintainers' AWS account. It is a planning
 document; each item should become a focused issue before implementation.

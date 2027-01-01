@@ -3,6 +3,12 @@
 - **Status:** Accepted
 - **Date:** 2026-07-12
 
+> Current implementation: the GitHub deploy workflow no longer updates the
+> record directly. The central ECS stacks declare an EventBridge task-state
+> rule targeting the DNS-sync Lambda. This ADR's workflow details describe the
+> initial implementation; production resources and event delivery were not
+> verified during this documentation review.
+
 ## Context
 
 BFlow's backend needed a production deployment path on AWS. The project has no

@@ -67,6 +67,7 @@ S3, SES, and the ECS/ECR/CloudWatch/IAM/OIDC layers are unaffected.
 
 ## Implementation Notes
 
-- `infra/terraform/terraform.tfvars.example` documents the cost-safe default.
+- The current example is
+  [BFlow-Infrastructure/stacks/ecs/production/terraform.tfvars.example](https://github.com/DiazzzDev/BFlow-Infrastructure/blob/main/stacks/ecs/production/terraform.tfvars.example).
 - The Secrets Manager/GitHub name `RDS_SECRET_ARN` remains unchanged for
   deployment compatibility even when it points to Supabase credentials.
